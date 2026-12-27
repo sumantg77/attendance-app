@@ -23,18 +23,36 @@ function current() {
 setInterval(current, 20000);
 current();
 
-function show(entries, remove, room = "") {
+// Split an old one-line practical such as "B1-EGM B2-EDG B3-EDG" into one entry per batch.
+function expand(entries) {
+  return entries.flatMap(e => {
+    if (e.batch || !/\bB\d\b/i.test(e.subject)) return [e];
+    const parts = [...e.subject.matchAll(/\b(B\d)\b\s*[-:]?\s*(.*?)(?=[\s,;\/]*\bB\d\b|$)/gi)];
+    return parts.map(p => ({ ...e, batch: p[1].toUpperCase(), subject: p[2], src: e }));
+  });
+}
+
+function show(list, remove, room = "", mine = null) {
+  // mine is the student's batch; null means the teacher, who sees every batch.
+  const entries = expand(list).filter(e => mine === null || !e.batch || e.batch === mine);
   latest = entries;
   label = room && `${room}. `;
   current();
-  $("table").replaceChildren(...DAYS.filter(d => entries.some(e => e.day === d)).flatMap(d => [
+  const legend = document.createElement("p");
+  legend.className = "legend";
+  legend.append(
+    Object.assign(document.createElement("span"), { className: "lec", textContent: "Lecture" }),
+    Object.assign(document.createElement("span"), { className: "prac", textContent: "Practical" }),
+    mine === null ? "" : mine ? ` Your batch: ${mine}` : " No batch set. Ask your teacher to add yours.");
+  $("table").replaceChildren(legend, ...DAYS.filter(d => entries.some(e => e.day === d)).flatMap(d => [
     Object.assign(document.createElement("h3"), { textContent: d }),
     ...entries.filter(e => e.day === d).sort((a, b) => a.time.localeCompare(b.time) || (a.batch || "").localeCompare(b.batch || "")).map(e => {
       const li = document.createElement("li");
+      li.className = e.batch ? "prac" : "lec";
       li.textContent = `${e.time}${e.end ? " to " + e.end : ""}  ${name(e)}`;
       if (remove) {
         const b = Object.assign(document.createElement("button"), { textContent: "Remove", type: "button" });
-        b.onclick = () => remove(e);
+        b.onclick = () => remove(e.src || e);
         li.append(b);
       }
       return li;
@@ -94,7 +112,7 @@ export function familyTimetable(student, uid) {
   onSnapshot(doc(db, "timetables", room(student)), snap => {
     const data = snap.data();
     if (!data) return;
-    show(data.entries.filter(e => !e.batch || e.batch === student.batch));
+    show(data.entries, null, "", student.batch || "");
     const key = "seen" + uid;
     if (Number(localStorage.getItem(key)) === data.updatedAt) return;
     $("alert").hidden = false;
