@@ -4,16 +4,18 @@ const today = new Date().toDateString();
 const roster = students.map(s => s.id).join(",");
 let marks = [];
 try {
-  const saved = JSON.parse(localStorage.getItem("attendance"));
+  const saved = JSON.parse(localStorage.getItem("attendance:" + sessionStorage.getItem("room")));
   if (saved && saved.date === today && saved.roster === roster) marks = saved.marks;
 } catch (e) {}
 function save() {
   try {
-    localStorage.setItem("attendance", JSON.stringify({ date: today, roster, marks }));
+    localStorage.setItem("attendance:" + sessionStorage.getItem("room"), JSON.stringify({ date: today, roster, marks }));
     const history = JSON.parse(localStorage.getItem("history")) || {};
     const d = new Date();
     const key = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, "0")).join("-");
-    history[key] = Object.fromEntries(marks.map((m, n) => [students[n].id, m]));
+    const day = history[key] || {};
+    students.forEach(s => delete day[s.id]); // keep other classes' marks
+    history[key] = Object.assign(day, Object.fromEntries(marks.map((m, n) => [students[n].id, m])));
     localStorage.setItem("history", JSON.stringify(history));
     dispatchEvent(new Event("attendance-saved"));
   } catch (e) {}
@@ -25,6 +27,7 @@ function report() {
   const count = s => marks.filter(m => m === s).length;
   const names = s => students.filter((_, n) => marks[n] === s).map(p => `${p.roll}. ${p.name}`).join("\n") || "None";
   return `Attendance report, ${new Date().toLocaleDateString("en-IN")}
+Class: ${sessionStorage.getItem("room")}
 Total: ${students.length}
 Present: ${count("Present")}
 Absent: ${count("Absent")}

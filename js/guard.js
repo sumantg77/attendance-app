@@ -1,6 +1,7 @@
 import { auth, db, beep, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, where, deleteField, deleteDoc, getDocs, onAuthStateChanged, signOut } from "./firebase.js";
 import { teacherTimetable, familyTimetable } from "./timetable.js";
 const role = document.body.dataset.role;
+let everyone = [];
 const leave = () => location.replace("index.html");
 document.getElementById("logout").onclick = () => signOut(auth);
 
@@ -14,6 +15,16 @@ onAuthStateChanged(auth, async user => {
     students.push(...all.docs.map(d => d.data()).sort((a, b) => a.roll - b.roll));
     manage();
     teacherTimetable(students);
+    // Attendance is taken for one class at a time.
+    everyone = [...students];
+    const roomOf = s => `${s.className} ${s.division}`.trim();
+    const rooms = [...new Set(everyone.map(roomOf))].sort();
+    const picker = document.getElementById("attendRoom");
+    picker.replaceChildren(...rooms.map(r => new Option(r)));
+    if (rooms.includes(sessionStorage.getItem("room"))) picker.value = sessionStorage.getItem("room");
+    sessionStorage.setItem("room", picker.value);
+    picker.onchange = () => { sessionStorage.setItem("room", picker.value); location.reload(); };
+    students.splice(0, students.length, ...everyone.filter(s => roomOf(s) === picker.value));
     if (students.length) {
       await load("profile");
       await load("app");
@@ -29,12 +40,12 @@ onAuthStateChanged(auth, async user => {
 
 function teacher() {
   // Send today's marks online for students and parents.
-  const push = () => {
+  const push = event => {
     const d = new Date();
     const key = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, "0")).join("-");
     const today = (JSON.parse(localStorage.getItem("history")) || {})[key];
     if (!today) return;
-    students.forEach(s => setDoc(doc(db, "attendance", String(s.id)), { [key]: today[s.id] || deleteField() }, { merge: true }));
+    students.filter(s => event || today[s.id]).forEach(s => setDoc(doc(db, "attendance", String(s.id)), { [key]: today[s.id] || deleteField() }, { merge: true }));
   };
   addEventListener("attendance-saved", push);
   push();
@@ -47,7 +58,7 @@ function teacher() {
     });
     document.getElementById("requests").replaceChildren(...snap.docs.map(d => {
       const u = d.data(), li = document.createElement("li"), b = document.createElement("button");
-      const match = students.find(s => s.id === u.roll);
+      const match = everyone.find(s => s.id === u.roll);
       li.textContent = `🔔 ${u.name} (${u.role}), roll ${u.roll}: ${match ? match.name : "no such student"}. @${u.username} ${u.email}`;
       b.textContent = "Approve";
       b.onclick = () => updateDoc(d.ref, { status: "approved" });
@@ -72,7 +83,17 @@ function manage() {
   const room = s => `${s.className} ${s.division}`.trim();
   const rooms = [...new Set(students.map(room))];
   let chosen = rooms[0];
-  $("rooms").replaceChildren(...rooms.map(r => new Option(r)));
+  const COURSES = {
+    BTech: [["CSE", "Civil", "Mechanical", "Electrical"], ["FY", "SY", "TY", "Final"]],
+    Diploma: [["AIML", "Civil & Environmental", "Mechatronics"], ["FY", "SY", "TY"]]
+  };
+  const fillCourse = () => {
+    const [branches, years] = COURSES[$("course").value];
+    $("branch").replaceChildren(...branches.map(x => new Option(x)));
+    $("year").replaceChildren(...years.map(x => new Option(x)));
+  };
+  $("course").onchange = fillCourse;
+  fillCourse();
 
   const draw = () => {
     $("chips").replaceChildren(...rooms.map(r => {
@@ -97,9 +118,10 @@ function manage() {
     e.preventDefault();
     const roll = Number($("newRoll").value);
     if (students.some(s => s.roll === roll)) { $("added").textContent = "That roll number already exists."; return; }
-    const [className, ...division] = $("room").value.trim().split(/\s+/);
+    const className = `${$("course").value} ${$("branch").value} ${$("year").value}`;
+    const division = $("division").value.trim().toUpperCase();
     try {
-      await setDoc(doc(db, "students", String(roll)), { roll, name: $("newName").value.trim(), className, division: division.join(" ") });
+      await setDoc(doc(db, "students", String(roll)), { roll, name: $("newName").value.trim(), className, division });
       location.reload();
     } catch (err) {
       $("added").textContent = err.message;

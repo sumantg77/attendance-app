@@ -8,13 +8,14 @@
 </head>
 <body data-role="teacher" hidden>
   <main>
-    <header><h1>Teacher</h1><button id="logout">Log out</button></header>
+    <header><h1>SSIET Teacher</h1><button id="logout">Log out</button></header>
     <section data-tab="Home">
       <div id="donut"><b>–</b></div>
       <div class="row stats" id="stats"></div>
       <ul id="requests"></ul>
     </section>
     <section data-tab="Attend">
+      <label>Class<select id="attendRoom"></select></label>
       <p id="count"></p>
       <div id="card"><img id="photo" alt="" draggable="false"><b id="name"></b><span id="info"></span><span id="roll"></span><small>Swipe right: present. Left: absent. Up: leave.</small></div>
       <div class="row" id="marks"><button data-s="Absent">Absent</button><button data-s="On leave">Leave</button><button data-s="Present">Present</button></div>
@@ -36,8 +37,10 @@
     <section data-tab="Students">
       <h2>Add student</h2>
       <form id="add">
-        <label>Classroom<input id="room" list="rooms" required placeholder="SE A"></label>
-        <datalist id="rooms"></datalist>
+        <label>Course<select id="course"><option value="BTech">Degree (B.Tech)</option><option value="Diploma">Diploma</option></select></label>
+        <label>Branch<select id="branch"></select></label>
+        <label>Year<select id="year"></select></label>
+        <label>Division<input id="division" value="A" required maxlength="3"></label>
         <label>Roll number<input id="newRoll" type="number" min="1" required></label>
         <label>Name<input id="newName" required></label>
         <div class="row"><button>Add</button></div>
