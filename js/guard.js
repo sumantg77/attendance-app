@@ -109,12 +109,38 @@ function manage() {
     BTech: [["CSE", "Civil", "Mechanical", "Electrical", "Mechatronics"], ["FY", "SY", "TY", "Final"]],
     Diploma: [["AIML", "Civil & Environmental", "Mechatronics"], ["FY", "SY", "TY"]]
   };
-  const fillCourse = () => {
-    const [branches, years] = COURSES[$("course").value];
-    $("branch").replaceChildren(...branches.map(x => new Option(x)));
-    $("year").replaceChildren(...years.map(x => new Option(x)));
+  // Lists show the standard choices, ones already used, and "+ Custom".
+  const used = classList.map(c => {
+    const w = c.className.split(" ");
+    return { course: w[0], branch: w.slice(1, -1).join(" "), year: w[w.length - 1] };
+  });
+  const custom = () => new Option("+ Custom…", "custom");
+  const fill = (id, values) => {
+    const list = [...new Set(values)].filter(Boolean).map(x => new Option(x));
+    $(id).replaceChildren(...(list.length ? list : [new Option("Choose…", "")]), custom());
   };
-  $("course").onchange = fillCourse;
+  const askCustom = (id, oneWord) => {
+    const select = $(id);
+    if (select.value !== "custom") return;
+    let text = (prompt(`Type the new ${id} name`) || "").trim().replace(/\//g, "-");
+    if (oneWord) text = text.replace(/\s+/g, "-"); // course and year must be one word
+    if (text) select.add(new Option(text), select.options.length - 1);
+    select.value = text || select.options[0].value;
+  };
+  const fillCourse = () => {
+    const course = $("course").value;
+    const [branches, years] = COURSES[course] || [[], ["FY", "SY", "TY", "Final"]];
+    const mine = used.filter(u => u.course === course);
+    fill("branch", [...branches, ...mine.map(u => u.branch)]);
+    fill("year", [...years, ...mine.map(u => u.year)]);
+  };
+  used.forEach(u => {
+    if (![...$("course").options].some(o => o.value === u.course)) $("course").add(new Option(u.course));
+  });
+  $("course").add(custom());
+  $("course").onchange = () => { askCustom("course", true); fillCourse(); };
+  $("branch").onchange = () => askCustom("branch");
+  $("year").onchange = () => askCustom("year", true);
   fillCourse();
 
   // Put a classroom into the form above.
@@ -137,6 +163,7 @@ function manage() {
       className: `${$("course").value} ${$("branch").value} ${$("year").value}`,
       division: $("division").value.trim().toUpperCase()
     };
+    if (!$("branch").value || !$("year").value) { alert("Choose a branch and year first."); return; }
     const to = room(next);
     if (to === name) { pick(old); return; }
     if (rooms.includes(to)) { alert(`${to} already exists.`); return; }
@@ -201,6 +228,7 @@ function manage() {
     e.preventDefault();
     const roll = Number($("newRoll").value);
     if ((await getDoc(doc(db, "students", String(roll)))).exists()) { $("added").textContent = "That roll number already exists."; return; }
+    if (!$("branch").value || !$("year").value) { $("added").textContent = "Choose a branch and year first."; return; }
     const className = `${$("course").value} ${$("branch").value} ${$("year").value}`;
     const division = $("division").value.trim().toUpperCase();
     try {
