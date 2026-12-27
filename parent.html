@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parent dashboard</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-role="parent" hidden>
+  <main>
+    <p><button id="logout">Log out</button></p>
+    <h1>Parent dashboard</h1>
+    <label>Your child <select id="who"></select></label>
+    <p id="today" class="tile"></p>
+    <div class="row stats" id="stats"></div>
+    <ul id="days"></ul>
+  </main>
+  <script type="module" src="js/guard.js"></script>
+</body>
+</html>
