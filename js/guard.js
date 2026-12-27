@@ -3,7 +3,7 @@ import { teacherTimetable, familyTimetable } from "./timetable.js";
 const role = document.body.dataset.role;
 const roomOf = s => `${s.className} ${s.division}`.trim();
 const inRoom = c => getDocs(query(collection(db, "students"), where("className", "==", c.className), where("division", "==", c.division)))
-  .then(r => r.docs.map(d => d.data()).sort((a, b) => a.roll - b.roll));
+  .then(r => r.docs.map(d => d.data()).sort((a, b) => Number(a.roll) - Number(b.roll)));
 let classList = [];
 const leave = () => location.replace("index.html");
 document.getElementById("logout").onclick = () => signOut(auth);
@@ -38,6 +38,7 @@ onAuthStateChanged(auth, async user => {
     teacherTimetable(classList);
     if (students.length) {
       await load("profile");
+      students.sort((a, b) => Number(a.roll) - Number(b.roll)); // local edits must not change the order
       await load("app");
     } else document.getElementById("count").textContent = "Add students in the Students tab.";
     teacher();

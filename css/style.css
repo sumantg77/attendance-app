@@ -73,3 +73,8 @@ li[data-status="On leave"]::before { color: #ffc53d; }
 .id span { color: var(--mute); font-size: .85rem; }
 .id button { width: 100%; padding: .4rem; }
 #alert { width: 100%; border-color: #ffc53d; }
+#roster { grid-template-columns: 1fr; }
+.id { grid-template-columns: auto 1fr auto; justify-items: start; align-items: center; text-align: left; column-gap: .8rem; }
+.id i { grid-row: 1 / 4; }
+.id b, .id span { grid-column: 2; }
+.id button { grid-column: 3; grid-row: 1 / 4; width: auto; }
