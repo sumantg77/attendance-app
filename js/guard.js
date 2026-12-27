@@ -153,7 +153,10 @@ function manage() {
   fillCourse();
 
   // Put a classroom into the form above.
+  const openAdd = () => [...document.querySelectorAll("nav button")].find(b => b.textContent === "Add").click();
   const pick = c => {
+    openAdd();
+    $("saveClass").hidden = true;
     const [course, ...rest] = c.className.split(" ");
     const year = rest.pop();
     $("course").value = course;
@@ -162,8 +165,7 @@ function manage() {
     $("year").value = year;
     $("division").value = c.division;
     $("newRoll").focus();
-    $("added").textContent = `Adding to ${room(c)}. To edit the class, change these boxes, then tap "Edit class".`;
-    scrollTo(0, 0);
+    $("added").textContent = `Adding to ${room(c)}.`;
   };
 
   // Move the class, its students and its timetable to the details in the form.
@@ -174,7 +176,7 @@ function manage() {
     };
     if (!$("branch").value || !$("year").value) { alert("Choose a branch and year first."); return; }
     const to = room(next);
-    if (to === name) { pick(old); return; }
+    if (to === name) { $("added").textContent = "Change the class boxes first."; return; }
     if (rooms.includes(to)) { alert(`${to} already exists.`); return; }
     if (!next.division || !confirm(`Change "${name}" to "${to}"?`)) return;
     try {
@@ -215,7 +217,13 @@ function manage() {
     const tools = el("div", "", "row");
     const addHere = el("button", "Add student here"), move = el("button", "Edit class"), drop = el("button", "Delete class");
     addHere.onclick = () => pick(old);
-    move.onclick = () => change(old, chosen);
+    const name = chosen;
+    move.onclick = () => {
+      pick(old);
+      $("added").textContent = `Editing ${name}. Change the class boxes, then tap "Save class changes".`;
+      $("saveClass").hidden = false;
+      $("saveClass").onclick = () => change(old, name);
+    };
     drop.onclick = () => remove(old, chosen);
     tools.append(addHere, move, drop);
     $("chips").append(tools);

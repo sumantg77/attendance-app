@@ -35,7 +35,7 @@
       </form>
       <ul id="table"></ul>
     </section>
-    <section data-tab="Students">
+    <section data-tab="Add">
       <h2>Add student</h2>
       <form id="add">
         <label>Course<select id="course"><option value="BTech">Degree (B.Tech)</option><option value="Diploma">Diploma</option></select></label>
@@ -46,8 +46,11 @@
         <label>Roll number<input id="newRoll" type="number" min="1" required></label>
         <label>Name<input id="newName" required></label>
         <div class="row"><button>Add</button></div>
+        <div class="row"><button type="button" id="saveClass" hidden>Save class changes</button></div>
         <p id="added" aria-live="polite"></p>
       </form>
+    </section>
+    <section data-tab="Classes">
       <h2>Classrooms</h2>
       <div id="chips"></div>
       <div id="roster"></div>
