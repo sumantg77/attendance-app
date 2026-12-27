@@ -8,15 +8,16 @@ let latest = [], label = "";
 const now = Object.assign(document.createElement("p"), { className: "tile" });
 document.querySelector("[data-tab]").prepend(now);
 
+const name = e => e.batch ? `${e.batch} ${e.subject}` : e.subject;
 function current() {
   const d = new Date();
   const day = ["Sunday", ...DAYS][d.getDay()];
   const time = d.toTimeString().slice(0, 5);
   const today = latest.filter(e => e.day === day).sort((a, b) => a.time.localeCompare(b.time));
-  const live = today.find(e => e.end && e.time <= time && time < e.end);
+  const live = today.filter(e => e.end && e.time <= time && time < e.end);
   const next = today.find(e => e.time > time);
-  now.textContent = label + (live ? `Now: ${live.subject}, ${live.time} to ${live.end}`
-    : next ? `No lecture now. Next: ${next.subject} at ${next.time}`
+  now.textContent = label + (live.length ? `Now: ${live.map(name).join(", ")} (${live[0].time} to ${live[0].end})`
+    : next ? `No lecture now. Next: ${today.filter(e => e.time === next.time).map(name).join(", ")} at ${next.time}`
     : "No more lectures today");
 }
 setInterval(current, 20000);
@@ -28,9 +29,9 @@ function show(entries, remove, room = "") {
   current();
   $("table").replaceChildren(...DAYS.filter(d => entries.some(e => e.day === d)).flatMap(d => [
     Object.assign(document.createElement("h3"), { textContent: d }),
-    ...entries.filter(e => e.day === d).sort((a, b) => a.time.localeCompare(b.time)).map(e => {
+    ...entries.filter(e => e.day === d).sort((a, b) => a.time.localeCompare(b.time) || (a.batch || "").localeCompare(b.batch || "")).map(e => {
       const li = document.createElement("li");
-      li.textContent = `${e.time}${e.end ? " to " + e.end : ""}  ${e.subject}`;
+      li.textContent = `${e.time}${e.end ? " to " + e.end : ""}  ${name(e)}`;
       if (remove) {
         const b = Object.assign(document.createElement("button"), { textContent: "Remove", type: "button" });
         b.onclick = () => remove(e);
@@ -50,7 +51,18 @@ export function teacherTimetable(students) {
   const save = list => setDoc(doc(db, "timetables", $("ttRoom").value), { entries: list, updatedAt: Date.now() })
     .then(() => $("ttNote").textContent = "Saved. Students and parents will be alerted.")
     .catch(e => $("ttNote").textContent = e.message);
+  // One subject box for each batch of the chosen classroom.
+  const boxes = () => {
+    const c = students.find(x => room(x) === $("ttRoom").value);
+    const batches = c?.batches?.length ? c.batches : ["B1", "B2", "B3"];
+    $("ttBatches").replaceChildren(...batches.map(b => {
+      const l = Object.assign(document.createElement("label"), { textContent: `${b} practical` });
+      l.append(Object.assign(document.createElement("input"), { name: b }));
+      return l;
+    }));
+  };
   const watch = () => {
+    boxes();
     if (stop) stop();
     ready = false;
     if (!$("ttRoom").value) return;
@@ -66,8 +78,13 @@ export function teacherTimetable(students) {
     e.preventDefault();
     if (!ready) { $("ttNote").textContent = "Add students first, or wait a moment."; return; }
     if ($("ttEnd").value <= $("ttTime").value) { $("ttNote").textContent = "End time must be after start time."; return; }
-    save([...entries, { day: $("ttDay").value, time: $("ttTime").value, end: $("ttEnd").value, subject: $("ttSubject").value.trim() }]);
-    $("ttSubject").value = "";
+    const slot = { day: $("ttDay").value, time: $("ttTime").value, end: $("ttEnd").value };
+    const inputs = [...$("ttBatches").querySelectorAll("input")];
+    const added = [{ name: "", value: $("ttSubject").value }, ...inputs]
+      .filter(i => i.value.trim()).map(i => ({ ...slot, batch: i.name, subject: i.value.trim() }));
+    if (!added.length) { $("ttNote").textContent = "Type a subject first."; return; }
+    save([...entries, ...added]);
+    [$("ttSubject"), ...inputs].forEach(i => i.value = "");
   };
 }
 
@@ -77,7 +94,7 @@ export function familyTimetable(student, uid) {
   onSnapshot(doc(db, "timetables", room(student)), snap => {
     const data = snap.data();
     if (!data) return;
-    show(data.entries);
+    show(data.entries.filter(e => !e.batch || e.batch === student.batch));
     const key = "seen" + uid;
     if (Number(localStorage.getItem(key)) === data.updatedAt) return;
     $("alert").hidden = false;
