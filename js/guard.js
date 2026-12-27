@@ -105,7 +105,7 @@ function manage() {
   const rooms = classList.map(room);
   let chosen = rooms[0];
   const COURSES = {
-    BTech: [["CSE", "Civil", "Mechanical", "Electrical"], ["FY", "SY", "TY", "Final"]],
+    BTech: [["CSE", "Civil", "Mechanical", "Electrical", "Mechatronics"], ["FY", "SY", "TY", "Final"]],
     Diploma: [["AIML", "Civil & Environmental", "Mechatronics"], ["FY", "SY", "TY"]]
   };
   const fillCourse = () => {
@@ -116,6 +116,57 @@ function manage() {
   $("course").onchange = fillCourse;
   fillCourse();
 
+  // Put a classroom into the form above.
+  const pick = c => {
+    const [course, ...rest] = c.className.split(" ");
+    const year = rest.pop();
+    $("course").value = course;
+    $("course").onchange();
+    $("branch").value = rest.join(" ");
+    $("year").value = year;
+    $("division").value = c.division;
+    $("newRoll").focus();
+    $("added").textContent = `Adding to ${room(c)}. To edit the class, change these boxes, then tap "Edit class".`;
+    scrollTo(0, 0);
+  };
+
+  // Move the class, its students and its timetable to the details in the form.
+  const change = async (old, name) => {
+    const next = {
+      className: `${$("course").value} ${$("branch").value} ${$("year").value}`,
+      division: $("division").value.trim().toUpperCase()
+    };
+    const to = room(next);
+    if (to === name) { pick(old); return; }
+    if (rooms.includes(to)) { alert(`${to} already exists.`); return; }
+    if (!next.division || !confirm(`Change "${name}" to "${to}"?`)) return;
+    try {
+      const batch = writeBatch(db);
+      (await inRoom(old)).forEach(s => batch.update(doc(db, "students", String(s.roll)), next));
+      const table = await getDoc(doc(db, "timetables", name));
+      if (table.exists()) batch.set(doc(db, "timetables", to), table.data());
+      batch.delete(doc(db, "timetables", name));
+      batch.set(doc(db, "classrooms", to), next);
+      batch.delete(doc(db, "classrooms", name));
+      await batch.commit();
+      sessionStorage.setItem("room", to);
+      location.reload();
+    } catch (err) { alert(err.message); }
+  };
+
+  const remove = async (old, name) => {
+    try {
+      const list = await inRoom(old);
+      if (!confirm(`Delete "${name}", its ${list.length} students and its timetable?`)) return;
+      const batch = writeBatch(db);
+      list.forEach(s => batch.delete(doc(db, "students", String(s.roll))));
+      batch.delete(doc(db, "timetables", name));
+      batch.delete(doc(db, "classrooms", name));
+      await batch.commit();
+      location.reload();
+    } catch (err) { alert(err.message); }
+  };
+
   const draw = async () => {
     $("chips").replaceChildren(...rooms.map(r => {
       const b = el("button", r, r === chosen ? "on" : "");
@@ -123,6 +174,14 @@ function manage() {
       return b;
     }));
     if (!chosen) return;
+    const old = classList.find(c => room(c) === chosen);
+    const tools = el("div", "", "row");
+    const addHere = el("button", "Add student here"), move = el("button", "Edit class"), drop = el("button", "Delete class");
+    addHere.onclick = () => pick(old);
+    move.onclick = () => change(old, chosen);
+    drop.onclick = () => remove(old, chosen);
+    tools.append(addHere, move, drop);
+    $("chips").append(tools);
     const list = await inRoom(classList.find(c => room(c) === chosen));
     $("roster").replaceChildren(...list.map(s => {
       const card = el("article", "", "id"), del = el("button", "Remove");
