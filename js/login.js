@@ -12,18 +12,27 @@ $("switch").onclick = () => {
 
 $("form").onsubmit = async e => {
   e.preventDefault();
-  const email = $("email").value.trim(), password = $("password").value;
+  const username = $("username").value.trim().toLowerCase(), password = $("password").value;
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    $("note").textContent = "Username: 3 to 20 letters, numbers or underscores, with no spaces.";
+    return;
+  }
+  // Firebase needs an email to log in, so one is made from the username.
+  const login = `${username}@attendance.example.com`;
   $("note").textContent = "Please wait…";
   try {
     if (signup) {
       const name = $("name").value.trim(), roll = Number($("roll").value);
       if (!name || !roll) { $("note").textContent = "Enter your name and the student's roll number."; return; }
-      pendingProfile = { name, roll, email, role: $("role").value, status: "pending" };
-      await createUserWithEmailAndPassword(auth, email, password);
-    } else await signInWithEmailAndPassword(auth, email, password);
+      pendingProfile = { name, roll, username, email: $("contact").value.trim(), role: $("role").value, status: "pending" };
+      await createUserWithEmailAndPassword(auth, login, password);
+    } else await signInWithEmailAndPassword(auth, login, password);
   } catch (err) {
     pendingProfile = null;
-    $("note").textContent = err.message.replace("Firebase: ", "");
+    $("note").textContent =
+      err.code === "auth/email-already-in-use" ? "That username is taken. Try another." :
+      err.code === "auth/invalid-credential" ? "Wrong username or password." :
+      err.message.replace("Firebase: ", "");
   }
 };
 

@@ -6,10 +6,12 @@ export * from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"
 
 // Paste your own config from Firebase > Project settings > Your apps.
 const app = initializeApp({
-  apiKey: "PASTE_HERE",
-  authDomain: "PASTE_HERE",
-  projectId: "PASTE_HERE",
-  appId: "PASTE_HERE"
+  apiKey: "AIzaSyBDE1HdjLwECyeQVs2eLXCqVy2fkJYzpX8",
+  authDomain: "attendance-app-7e827.firebaseapp.com",
+  projectId: "attendance-app-7e827",
+  storageBucket: "attendance-app-7e827.firebasestorage.app",
+  messagingSenderId: "533785802997",
+  appId: "1:533785802997:web:606c9f439ae48b0b256dbc"
 });
 export const auth = getAuth(app);
 export const db = getFirestore(app);

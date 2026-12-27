@@ -14,8 +14,9 @@
         <label>I am a<select id="role"><option value="student">Student</option><option value="parent">Parent</option></select></label>
         <label>Your name<input id="name"></label>
         <label>Student's roll number<input id="roll" type="number" min="1"></label>
+        <label>Email (optional)<input id="contact" type="email"></label>
       </div>
-      <label>Email<input id="email" type="email" required></label>
+      <label>Username<input id="username" required minlength="3" maxlength="20" autocapitalize="none" autocomplete="username"></label>
       <label>Password<input id="password" type="password" minlength="6" required></label>
       <div class="row"><button id="go">Log in</button></div>
     </form>

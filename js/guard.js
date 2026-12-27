@@ -37,7 +37,7 @@ function teacher() {
     document.getElementById("requests").replaceChildren(...snap.docs.map(d => {
       const u = d.data(), li = document.createElement("li"), b = document.createElement("button");
       const match = students.find(s => s.id === u.roll);
-      li.textContent = `🔔 ${u.name} (${u.role}), roll ${u.roll}: ${match ? match.name : "no such student"}. ${u.email}`;
+      li.textContent = `🔔 ${u.name} (${u.role}), roll ${u.roll}: ${match ? match.name : "no such student"}. @${u.username} ${u.email}`;
       b.textContent = "Approve";
       b.onclick = () => updateDoc(d.ref, { status: "approved" });
       li.append(b);
