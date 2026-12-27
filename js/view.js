@@ -16,7 +16,7 @@ function draw() {
   const count = s => days.filter(d => records[d][roll] === s).length;
   const d = new Date();
   const today = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, "0")).join("-");
-  $("today").textContent = `Today: ${(records[today] || {})[roll] || "Not marked yet"}`;
+  $("today").textContent = `Today: ${days.filter(x => x.startsWith(today)).map(x => records[x][roll]).join(", ") || "Not marked yet"}`;
   const percent = days.length ? Math.round(count("Present") / days.length * 100) + "%" : "No records";
   $("stats").replaceChildren(
     line("div", `Attendance: ${percent}`),

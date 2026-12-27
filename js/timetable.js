@@ -1,4 +1,4 @@
-import { db, beep, doc, setDoc, onSnapshot } from "./firebase.js";
+import { db, beep, doc, setDoc, deleteDoc, getDocs, collection, query, where, onSnapshot } from "./firebase.js";
 const $ = id => document.getElementById(id);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const room = s => `${s.className} ${s.division}`.trim();
@@ -8,7 +8,7 @@ let latest = [], label = "";
 const now = Object.assign(document.createElement("p"), { className: "tile" });
 document.querySelector("[data-tab]").prepend(now);
 
-const name = e => e.batch ? `${e.batch} ${e.subject}` : e.subject;
+const name = e => (e.batch ? `${e.batch} ` : "") + e.subject + (e.teacherName ? ` (${e.teacherName})` : "");
 function current() {
   const d = new Date();
   const day = ["Sunday", ...DAYS][d.getDay()];
@@ -66,7 +66,7 @@ export function teacherTimetable(students) {
   const chosen = sessionStorage.getItem("room");
   if (rooms.includes(chosen)) $("ttRoom").value = chosen;
   let entries = [], stop, ready = false;
-  const save = list => setDoc(doc(db, "timetables", $("ttRoom").value), { entries: list, updatedAt: Date.now() })
+  const save = list => setDoc(doc(db, "timetables", $("ttRoom").value), { entries: list, updatedAt: Date.now() }, { merge: true })
     .then(() => $("ttNote").textContent = "Saved. Students and parents will be alerted.")
     .catch(e => $("ttNote").textContent = e.message);
   // One subject box for each batch of the chosen classroom.
@@ -79,6 +79,10 @@ export function teacherTimetable(students) {
       return l;
     }));
   };
+  getDocs(query(collection(db, "admins"), where("role", "==", "subject"))).then(found =>
+    $("ttTeacher").replaceChildren(new Option("Not assigned", ""), ...found.docs.map(t => new Option(t.data().name, t.id))));
+  $("classTeacher").onchange = () => setDoc(doc(db, "timetables", $("ttRoom").value),
+    { classTeacher: $("classTeacher").value.trim(), entries, updatedAt: Date.now() }, { merge: true });
   const watch = () => {
     boxes();
     if (stop) stop();
@@ -86,8 +90,12 @@ export function teacherTimetable(students) {
     if (!$("ttRoom").value) return;
     stop = onSnapshot(doc(db, "timetables", $("ttRoom").value), snap => {
       entries = snap.data()?.entries || [];
+      $("classTeacher").value = snap.data()?.classTeacher || "";
       ready = true;
-      show(entries, e => save(entries.filter(x => x !== e)), $("ttRoom").value);
+      show(entries, e => {
+        if (e.slot) deleteDoc(doc(db, "slots", e.slot));
+        save(entries.filter(x => x !== e));
+      }, $("ttRoom").value);
     }, e => $("ttNote").textContent = e.message);
   };
   $("ttRoom").onchange = watch;
@@ -101,6 +109,16 @@ export function teacherTimetable(students) {
     const added = [{ name: "", value: $("ttSubject").value }, ...inputs]
       .filter(i => i.value.trim()).map(i => ({ ...slot, batch: i.name, subject: i.value.trim() }));
     if (!added.length) { $("ttNote").textContent = "Type a subject first."; return; }
+    const uid = $("ttTeacher").value, c = students.find(x => room(x) === $("ttRoom").value);
+    const minutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+    if (uid) added.forEach((e, i) => {
+      e.slot = `${Date.now()}${i}`;
+      e.teacherName = $("ttTeacher").selectedOptions[0].text;
+      setDoc(doc(db, "slots", e.slot), {
+        teacher: uid, room: room(c), className: c.className, division: c.division, batch: e.batch, subject: e.subject,
+        day: DAYS.indexOf(e.day) + 1, from: minutes(e.time), to: minutes(e.end), start: e.time
+      }).catch(err => $("ttNote").textContent = err.message);
+    });
     save([...entries, ...added]);
     [$("ttSubject"), ...inputs].forEach(i => i.value = "");
   };
@@ -112,7 +130,8 @@ export function familyTimetable(student, uid) {
   onSnapshot(doc(db, "timetables", room(student)), snap => {
     const data = snap.data();
     if (!data) return;
-    show(data.entries, null, "", student.batch || "");
+    show(data.entries || [], null, "", student.batch || "");
+    $("classTeacher").textContent = `Class teacher: ${data.classTeacher || "not set yet"}`;
     const key = "seen" + uid;
     if (Number(localStorage.getItem(key)) === data.updatedAt) return;
     $("alert").hidden = false;

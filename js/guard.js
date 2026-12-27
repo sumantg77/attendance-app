@@ -11,7 +11,9 @@ document.getElementById("logout").onclick = () => signOut(auth);
 onAuthStateChanged(auth, async user => {
   if (!user) return leave();
   if (role === "teacher") {
-    if (!(await getDoc(doc(db, "admins", user.uid))).exists()) return leave();
+    const staff = (await getDoc(doc(db, "admins", user.uid))).data();
+    if (!staff) return leave();
+    if (staff.role === "subject") return location.replace("subject.html");
     document.body.hidden = false;
     await load("students");
     // Read the list of classrooms, then only the students of one classroom.
@@ -289,6 +291,16 @@ async function family(me) {
       note.textContent = "Saved on this device, but the photo could not be uploaded. Ask your teacher to check your roll number.";
     }
   });
+  const lectures = await getDocs(collection(db, "attendance", String(me.roll), "lectures"));
+  const history = JSON.parse(localStorage.getItem("history"));
+  lectures.docs.forEach(x => {
+    const v = x.data(), day = [v.y, v.m, v.d].map(n => String(n).padStart(2, "0")).join("-");
+    history[`${day} ${v.time} ${v.subject}`] = { [me.roll]: v.status };
+  });
+  localStorage.setItem("history", JSON.stringify(history));
+  onSnapshot(collection(db, "notices"), snap => document.getElementById("board").replaceChildren(
+    ...snap.docs.map(x => x.data()).sort((a, b) => b.at - a.at).slice(0, 10).map(n =>
+      Object.assign(document.createElement("li"), { textContent: `${n.text} (${n.by})` }))));
   const files = ["profile", "view"].concat(role === "student" ? ["edit"] : []);
   const who = document.getElementById("who");
   for (const f of files) {

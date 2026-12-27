@@ -1,14 +1,26 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function teacher() {
+    function staff() {
       return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function inLecture(id) {
+      let slot = get(/databases/$(database)/documents/slots/$(id)).data;
+      let now = request.time + duration.value(330, 'm'); // India time
+      let mins = now.hours() * 60 + now.minutes();
+      return slot.teacher == request.auth.uid && now.dayOfWeek() == slot.day
+        && mins >= slot.from && mins <= slot.to + 10
+        && request.resource.data.y == now.year() && request.resource.data.m == now.month()
+        && request.resource.data.d == now.day();
+    }
+    function teacher() {
+      return staff() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role != 'subject';
     }
     function me() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
     match /admins/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if (request.auth != null && request.auth.uid == uid) || teacher();
     }
     match /users/{uid} {
       allow read: if teacher() || (request.auth != null && request.auth.uid == uid);
@@ -39,6 +51,23 @@ service cloud.firestore {
     }
     match /classrooms/{room} {
       allow read, write: if teacher();
+    }
+    match /slots/{id} {
+      allow write: if teacher();
+      allow read: if staff();
+    }
+    match /students/{roll} {
+      allow read: if staff();
+    }
+    match /notices/{id} {
+      allow read: if staff() || (request.auth != null && me().status == 'approved');
+      allow create: if staff() && request.resource.data.uid == request.auth.uid;
+      allow delete: if teacher();
+    }
+    match /attendance/{roll}/lectures/{id} {
+      allow read: if teacher() || (request.auth != null && me().status == 'approved' && string(me().roll) == roll);
+      allow create, update: if inLecture(request.resource.data.slot)
+        && id == request.resource.data.slot + '_' + string(request.resource.data.y * 10000 + request.resource.data.m * 100 + request.resource.data.d);
     }
     match /attendance/{roll} {
       allow write: if teacher();
