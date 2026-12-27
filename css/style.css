@@ -78,3 +78,4 @@ li[data-status="On leave"]::before { color: #ffc53d; }
 .id i { grid-row: 1 / 4; }
 .id b, .id span { grid-column: 2; }
 .id button { grid-column: 3; grid-row: 1 / 4; width: auto; }
+.id select { grid-column: 2; margin: 0; padding: .35rem; width: auto; }

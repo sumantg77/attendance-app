@@ -27,13 +27,14 @@ onAuthStateChanged(auth, async user => {
     }
     classList.sort((a, b) => roomOf(a).localeCompare(roomOf(b)));
     const picker = document.getElementById("attendRoom");
-    picker.replaceChildren(...classList.map(c => new Option(roomOf(c))));
+    picker.replaceChildren(...classList.flatMap(c => [roomOf(c), ...(c.batches || []).map(b => `${roomOf(c)} · ${b}`)]).map(x => new Option(x)));
     const saved = sessionStorage.getItem("room");
-    if (classList.some(c => roomOf(c) === saved)) picker.value = saved;
+    if ([...picker.options].some(o => o.value === saved)) picker.value = saved;
     sessionStorage.setItem("room", picker.value);
     picker.onchange = () => { sessionStorage.setItem("room", picker.value); location.reload(); };
-    const active = classList.find(c => roomOf(c) === picker.value);
-    if (active) students.push(...await inRoom(active));
+    const [activeRoom, activeBatch] = picker.value.split(" · ");
+    const active = classList.find(c => roomOf(c) === activeRoom);
+    if (active) students.push(...(await inRoom(active)).filter(s => !activeBatch || s.batch === activeBatch));
     manage();
     teacherTimetable(classList);
     if (students.length) {
@@ -141,6 +142,14 @@ function manage() {
   $("course").onchange = () => { askCustom("course", true); fillCourse(); };
   $("branch").onchange = () => askCustom("branch");
   $("year").onchange = () => askCustom("year", true);
+  const batches = [...new Set(["B1", "B2", "B3", ...classList.flatMap(c => c.batches || [])])];
+  fill("batch", batches);
+  $("batch").onchange = () => askCustom("batch");
+  // Remember which batches a classroom has, for the Attend list.
+  const noteBatch = (c, batch) => setDoc(doc(db, "classrooms", room(c)), {
+    className: c.className, division: c.division,
+    batches: [...new Set([...(classList.find(x => room(x) === room(c))?.batches || []), batch])].filter(Boolean).sort()
+  });
   fillCourse();
 
   // Put a classroom into the form above.
@@ -174,7 +183,7 @@ function manage() {
       const table = await getDoc(doc(db, "timetables", name));
       if (table.exists()) batch.set(doc(db, "timetables", to), table.data());
       batch.delete(doc(db, "timetables", name));
-      batch.set(doc(db, "classrooms", to), next);
+      batch.set(doc(db, "classrooms", to), { ...next, batches: old.batches || [] });
       batch.delete(doc(db, "classrooms", name));
       await batch.commit();
       sessionStorage.setItem("room", to);
@@ -218,7 +227,16 @@ function manage() {
         await deleteDoc(doc(db, "students", String(s.roll)));
         location.reload();
       };
-      card.append(el("i", s.name[0].toUpperCase()), el("b", s.name), el("span", `Roll ${s.roll}`), el("span", room(s)), del);
+      const set = el("select", "");
+      set.setAttribute("aria-label", `Batch of ${s.name}`);
+      set.append(new Option("No batch", ""), ...batches.map(b => new Option(b)));
+      set.value = s.batch || "";
+      set.onchange = async () => {
+        await setDoc(doc(db, "students", String(s.roll)), { batch: set.value }, { merge: true });
+        await noteBatch(s, set.value);
+        location.reload();
+      };
+      card.append(el("i", s.name[0].toUpperCase()), el("b", s.name), el("span", `Roll ${s.roll}`), set, del);
       return card;
     }));
   };
@@ -232,8 +250,8 @@ function manage() {
     const className = `${$("course").value} ${$("branch").value} ${$("year").value}`;
     const division = $("division").value.trim().toUpperCase();
     try {
-      await setDoc(doc(db, "students", String(roll)), { roll, name: $("newName").value.trim(), className, division });
-      await setDoc(doc(db, "classrooms", `${className} ${division}`), { className, division });
+      await setDoc(doc(db, "students", String(roll)), { roll, name: $("newName").value.trim(), className, division, batch: $("batch").value });
+      await noteBatch({ className, division }, $("batch").value);
       location.reload();
     } catch (err) {
       $("added").textContent = err.message;
