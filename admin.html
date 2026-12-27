@@ -4,8 +4,20 @@
   <header><h1>Admin</h1><button id="logout">Log out</button></header>
   <p id="said" aria-live="polite"></p>
   <h2>Waiting for approval</h2><ul id="pending"></ul>
+  <h2 id="title">New teacher</h2>
+  <form id="teacher">
+    <label>Name<input id="tName" required></label>
+    <div id="login">
+      <label>Username<input id="tUser" autocapitalize="none" autocomplete="off"></label>
+      <label>Password (6 or more)<input id="tPass" type="password" autocomplete="new-password"></label>
+    </div>
+    <label>Subject<input id="tSubject"></label>
+    <label>Role<select id="tRole"><option value="subject">Subject teacher</option><option value="teacher">Class teacher</option><option value="both">Both</option></select></label>
+    <label>Class teacher of<select id="tClass"></select></label>
+    <div class="row"><button id="tSave">Create account</button><button type="reset">Clear</button></div>
+  </form>
   <h2>Teachers</h2><ul id="staff"></ul>
-  <h2>Remove a student or parent</h2>
-  <form id="find"><label>Username<input id="who" required autocapitalize="none"></label><div class="row"><button>Find</button></div></form>
-  <ul id="found"></ul>
+  <h2>All student and parent accounts</h2>
+  <label>Search name, username or roll<input id="search"></label>
+  <ul id="people"></ul>
 </main><script type="module" src="js/admin.js"></script></body></html>

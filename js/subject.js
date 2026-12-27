@@ -6,7 +6,8 @@ $("logout").onclick = () => signOut(auth);
 onAuthStateChanged(auth, async user => {
   if (!user) return leave();
   const me = (await getDoc(doc(db, "admins", user.uid))).data();
-  if (me?.role !== "subject") return leave();
+  if (me?.role !== "subject" && me?.role !== "both") return leave();
+  if (me.role === "both") $("info").insertAdjacentHTML("beforebegin", '<p><a href="teacher.html">Back to class dashboard</a></p>');
   document.body.hidden = false;
 
   $("post").onclick = async () => {

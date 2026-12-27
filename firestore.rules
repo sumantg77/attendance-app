@@ -27,6 +27,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /users/{uid} {
+      allow create: if isAdmin();
       allow read: if teacher() || (request.auth != null && request.auth.uid == uid);
       allow create: if request.auth != null && request.auth.uid == uid
         && request.resource.data.status == 'pending'

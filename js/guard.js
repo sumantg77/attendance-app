@@ -28,6 +28,8 @@ onAuthStateChanged(auth, async user => {
       for (const [id, c] of Object.entries(found)) await setDoc(doc(db, "classrooms", id), c);
       classList = Object.values(found);
     }
+    if (staff.classRoom) classList = classList.filter(c => roomOf(c) === staff.classRoom);
+    if (staff.role === "both") document.querySelector("header").insertAdjacentHTML("afterend", '<p><a href="subject.html">Take my lecture attendance</a></p>');
     classList.sort((a, b) => roomOf(a).localeCompare(roomOf(b)));
     const picker = document.getElementById("attendRoom");
     picker.replaceChildren(...classList.flatMap(c => [roomOf(c), ...(c.batches || []).map(b => `${roomOf(c)} · ${b}`)]).map(x => new Option(x)));

@@ -1,4 +1,5 @@
-import { auth, db, beep, doc, getDoc, getDocs, updateDoc, deleteDoc, onSnapshot, collection, query, where, writeBatch, onAuthStateChanged, signOut } from "./firebase.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { auth, db, beep, doc, getDoc, getDocs, setDoc, getAuth, createUserWithEmailAndPassword, updateDoc, deleteDoc, onSnapshot, collection, query, where, writeBatch, onAuthStateChanged, signOut } from "./firebase.js";
 const $ = id => document.getElementById(id);
 const leave = () => location.replace("index.html");
 $("logout").onclick = () => signOut(auth);
@@ -35,31 +36,89 @@ onAuthStateChanged(auth, async user => {
         await batch.commit();
       };
       const actions = u.role === "teacher"
-        ? [["Approve as class teacher", approveAs("teacher")], ["Approve as subject teacher", approveAs("subject")]]
+        ? [["Approve as class teacher", approveAs("teacher")], ["Approve as subject teacher", approveAs("subject")], ["Approve as both", approveAs("both")]]
         : [["Approve", () => updateDoc(d.ref, { status: "approved" })]];
       return item(`${u.name} (${u.role}) @${u.username} ${u.roll || ""}`, [...actions, ["Reject", () => deleteDoc(d.ref)]]);
     }));
   }, fail);
 
+  const classes = await getDocs(collection(db, "classrooms"));
+  $("tClass").replaceChildren(new Option("None", ""), ...classes.docs.map(c => new Option(c.id)));
+
+  // A second Firebase instance creates accounts without logging the admin out.
+  const maker = getAuth(initializeApp(auth.app.options, "maker"));
+  let editing = null;
+  $("teacher").onreset = () => {
+    editing = null;
+    $("login").hidden = false;
+    $("title").textContent = "New teacher";
+    $("tSave").textContent = "Create account";
+  };
+  $("teacher").onsubmit = async e => {
+    e.preventDefault();
+    const data = { name: $("tName").value.trim(), subject: $("tSubject").value.trim(), role: $("tRole").value,
+      classRoom: $("tRole").value === "subject" ? "" : $("tClass").value };
+    if (data.role !== "subject" && !data.classRoom) return fail({ message: "Choose the class for this class teacher." });
+    $("tSave").disabled = true;
+    try {
+      if (editing) await setDoc(doc(db, "admins", editing), data, { merge: true });
+      else {
+        const username = $("tUser").value.trim().toLowerCase();
+        if (!/^[a-z0-9_]{3,20}$/.test(username)) throw new Error("Username: 3 to 20 letters, numbers or underscores.");
+        const { user: made } = await createUserWithEmailAndPassword(maker, `${username}@attendance.example.com`, $("tPass").value);
+        const batch = writeBatch(db);
+        batch.set(doc(db, "admins", made.uid), { ...data, username });
+        batch.set(doc(db, "users", made.uid), { name: data.name, username, role: "teacher", status: "approved", roll: 0, email: "" });
+        await batch.commit();
+        await signOut(maker);
+      }
+      $("said").textContent = `${data.name} saved.`;
+      $("teacher").reset();
+    } catch (err) { fail(err); }
+    $("tSave").disabled = false;
+  };
+
+  const kinds = { teacher: "Class teacher", subject: "Subject teacher", both: "Class and subject teacher", admin: "Admin" };
   onSnapshot(collection(db, "admins"), snap => $("staff").replaceChildren(...snap.docs.filter(d => d.id !== user.uid).map(d => {
     const t = d.data();
-    return item(`${t.name || d.id}: ${t.role === "teacher" ? "class teacher" : t.role + " teacher"}`, [["Remove access", async () => {
-      const batch = writeBatch(db);
-      batch.delete(d.ref);
-      batch.delete(doc(db, "users", d.id));
-      await batch.commit();
-    }]]);
+    return item(`${t.name || d.id} @${t.username || ""}: ${kinds[t.role]} ${t.subject || ""} ${t.classRoom || ""}`, [
+      ["Edit", async () => {
+        editing = d.id;
+        $("login").hidden = true;
+        $("title").textContent = `Edit ${t.name || "teacher"}`;
+        $("tSave").textContent = "Save changes";
+        $("tName").value = t.name || "";
+        $("tSubject").value = t.subject || "";
+        $("tRole").value = t.role;
+        $("tClass").value = t.classRoom || "";
+        $("title").scrollIntoView();
+      }],
+      ["Remove access", async () => {
+        const batch = writeBatch(db);
+        batch.delete(d.ref);
+        batch.delete(doc(db, "users", d.id));
+        await batch.commit();
+      }]]);
   })), fail);
 
-  $("find").onsubmit = async e => {
-    e.preventDefault();
-    const found = await getDocs(query(collection(db, "users"), where("username", "==", $("who").value.trim().toLowerCase())));
-    $("found").replaceChildren(...found.docs.filter(d => d.data().role !== "teacher").map(d =>
-      item(`${d.data().name} (${d.data().role}), roll ${d.data().roll}`, [["Remove access", async () => {
-        await deleteDoc(d.ref);
-        $("found").replaceChildren();
-        $("said").textContent = "Access removed.";
-      }]])));
-    $("said").textContent = found.empty ? "No such username." : "";
-  };
+  onSnapshot(query(collection(db, "users"), where("role", "in", ["student", "parent"])), snap => {
+    const show = () => {
+      const text = $("search").value.trim().toLowerCase();
+      const list = snap.docs.filter(d => `${d.data().name} ${d.data().username} ${d.data().roll}`.toLowerCase().includes(text));
+      $("people").replaceChildren(...list.slice(0, 50).map(d => {
+        const u = d.data();
+        return item(`${u.name} (${u.role}) @${u.username}, roll ${u.roll}: ${u.status}`, [
+          ["Edit", async () => {
+            const name = prompt("Name", u.name);
+            if (name === null) return;
+            const roll = Number(prompt("Roll number", u.roll));
+            if (name.trim() && roll > 0) await updateDoc(d.ref, { name: name.trim(), roll });
+          }],
+          [u.status === "approved" ? "Block" : "Approve", () => updateDoc(d.ref, { status: u.status === "approved" ? "blocked" : "approved" })],
+          ["Remove access", () => deleteDoc(d.ref)]]);
+      }));
+    };
+    $("search").oninput = show;
+    show();
+  }, fail);
 });

@@ -79,7 +79,7 @@ export function teacherTimetable(students) {
       return l;
     }));
   };
-  getDocs(query(collection(db, "admins"), where("role", "==", "subject"))).then(found =>
+  getDocs(query(collection(db, "admins"), where("role", "in", ["subject", "both"]))).then(found =>
     $("ttTeacher").replaceChildren(new Option("Not assigned", ""), ...found.docs.map(t => new Option(t.data().name, t.id))));
   $("classTeacher").onchange = () => setDoc(doc(db, "timetables", $("ttRoom").value),
     { classTeacher: $("classTeacher").value.trim(), entries, updatedAt: Date.now() }, { merge: true });
