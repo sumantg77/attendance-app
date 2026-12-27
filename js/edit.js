@@ -49,6 +49,7 @@ form.onsubmit = e => {
     return;
   }
   Object.assign(s, data);
+  dispatchEvent(new CustomEvent("profile-saved", { detail: { photo: data.photo } }));
   $("who").selectedOptions[0].textContent = `${s.roll}. ${s.name}`;
   $("note").textContent = "Profile saved.";
 };

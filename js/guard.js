@@ -244,7 +244,9 @@ function manage() {
         await noteBatch(s, set.value);
         location.reload();
       };
-      card.append(el("i", s.name[0].toUpperCase()), el("b", s.name), el("span", `Roll ${s.roll}`), set, del);
+      const face = el("i", s.photo ? "" : s.name[0].toUpperCase());
+      if (s.photo) face.style.background = `url("${encodeURI(s.photo)}") center / cover`;
+      card.append(face, el("b", s.name), el("span", `Roll ${s.roll}`), set, del);
       return card;
     }));
   };
@@ -275,6 +277,18 @@ async function family(me) {
   const record = (await getDoc(doc(db, "attendance", String(me.roll)))).data() || {};
   localStorage.setItem("history", JSON.stringify(Object.fromEntries(
     Object.entries(record).map(([day, status]) => [day, { [me.roll]: status }]))));
+  // Send the student's photo online so the teacher's card can show it.
+  addEventListener("profile-saved", async e => {
+    const { photo } = e.detail;
+    if (!photo?.startsWith("data:")) return;
+    const note = document.getElementById("note");
+    try {
+      await updateDoc(doc(db, "students", String(me.roll)), { photo });
+      note.textContent = "Profile saved. Your teacher can now see your photo.";
+    } catch (err) {
+      note.textContent = "Saved on this device, but the photo could not be uploaded. Ask your teacher to check your roll number.";
+    }
+  });
   const files = ["profile", "view"].concat(role === "student" ? ["edit"] : []);
   const who = document.getElementById("who");
   for (const f of files) {

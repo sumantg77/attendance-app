@@ -19,6 +19,12 @@ service cloud.firestore {
     }
     match /students/{roll} {
       allow write: if teacher();
+      // A student may change only their own photo.
+      allow update: if request.auth != null && me().status == 'approved' && me().role == 'student'
+        && string(me().roll) == roll
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo'])
+        && request.resource.data.photo.matches('data:image/jpeg;base64,.*')
+        && request.resource.data.photo.size() < 100000;
       allow read: if teacher() || (request.auth != null
         && me().status == 'approved' && string(me().roll) == roll);
     }
