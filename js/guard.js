@@ -13,6 +13,7 @@ onAuthStateChanged(auth, async user => {
   if (role === "teacher") {
     const staff = (await getDoc(doc(db, "admins", user.uid))).data();
     if (!staff) return leave();
+    if (staff.role === "admin") return location.replace("admin.html");
     if (staff.role === "subject") return location.replace("subject.html");
     document.body.hidden = false;
     await load("students");
@@ -79,7 +80,7 @@ function teacher() {
       beep();
       try { new Notification("New approval request", { body: c.doc.data().name }); } catch (e) {}
     });
-    document.getElementById("requests").replaceChildren(...snap.docs.map(d => {
+    document.getElementById("requests").replaceChildren(...snap.docs.filter(d => d.data().role !== "teacher").map(d => {
       const u = d.data(), li = document.createElement("li"), b = document.createElement("button");
       const text = `🔔 ${u.name} (${u.role}), roll ${u.roll}. @${u.username} ${u.email}`;
       li.textContent = text;

@@ -23,7 +23,7 @@ $("form").onsubmit = async e => {
   try {
     if (signup) {
       const name = $("name").value.trim(), roll = Number($("roll").value);
-      if (!name || !roll) { $("note").textContent = "Enter your name and the student's roll number."; return; }
+      if (!name || (!roll && $("role").value !== "teacher")) { $("note").textContent = "Enter your name and the student's roll number."; return; }
       pendingProfile = { name, roll, username, email: $("contact").value.trim(), role: $("role").value, status: "pending" };
       await createUserWithEmailAndPassword(auth, login, password);
     } else await signInWithEmailAndPassword(auth, login, password);

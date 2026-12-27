@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Admin</title><link rel="stylesheet" href="css/style.css"></head>
+<body hidden><main>
+  <header><h1>Admin</h1><button id="logout">Log out</button></header>
+  <p id="said" aria-live="polite"></p>
+  <h2>Waiting for approval</h2><ul id="pending"></ul>
+  <h2>Teachers</h2><ul id="staff"></ul>
+  <h2>Remove a student or parent</h2>
+  <form id="find"><label>Username<input id="who" required autocapitalize="none"></label><div class="row"><button>Find</button></div></form>
+  <ul id="found"></ul>
+</main><script type="module" src="js/admin.js"></script></body></html>
