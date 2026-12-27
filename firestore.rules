@@ -31,6 +31,9 @@ service cloud.firestore {
         && (room == myStudent().className + ' ' + myStudent().division
           || (myStudent().division == '' && room == myStudent().className)));
     }
+    match /classrooms/{room} {
+      allow read, write: if teacher();
+    }
     match /attendance/{roll} {
       allow write: if teacher();
       allow read: if teacher() || (request.auth != null
