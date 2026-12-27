@@ -301,9 +301,6 @@ async function family(me) {
     history[`${day} ${v.time} ${v.subject}`] = { [me.roll]: v.status };
   });
   localStorage.setItem("history", JSON.stringify(history));
-  onSnapshot(collection(db, "notices"), snap => document.getElementById("board").replaceChildren(
-    ...snap.docs.map(x => x.data()).sort((a, b) => b.at - a.at).slice(0, 10).map(n =>
-      Object.assign(document.createElement("li"), { textContent: `${n.text} (${n.by})` }))));
   const files = ["profile", "view"].concat(role === "student" ? ["edit"] : []);
   const who = document.getElementById("who");
   for (const f of files) {

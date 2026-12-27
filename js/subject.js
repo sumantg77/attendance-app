@@ -10,16 +10,6 @@ onAuthStateChanged(auth, async user => {
   if (me.role === "both") $("info").insertAdjacentHTML("beforebegin", '<p><a href="teacher.html">Back to class dashboard</a></p>');
   document.body.hidden = false;
 
-  $("post").onclick = async () => {
-    const text = $("notice").value.trim();
-    if (!text) return;
-    try {
-      await addDoc(collection(db, "notices"), { text, by: me.name, uid: user.uid, at: Date.now() });
-      $("notice").value = "";
-      $("said").textContent = "Notice published.";
-    } catch (e) { $("said").textContent = e.message; }
-  };
-
   const d = new Date(), mins = d.getHours() * 60 + d.getMinutes(), day = d.getDay();
   const slots = (await getDocs(query(collection(db, "slots"), where("teacher", "==", user.uid)))).docs;
   const live = slots.find(s => s.data().day === day && mins >= s.data().from && mins <= s.data().to + 10);
