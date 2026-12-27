@@ -8,13 +8,16 @@
 </head>
 <body data-role="student" hidden>
   <main>
-    <p><button id="logout">Log out</button></p>
-    <h1>Student dashboard</h1>
-    <label>Your name <select id="who"></select></label>
-    <p id="today" class="tile"></p>
-    <div class="row stats" id="stats"></div>
-    <h2>Edit profile</h2>
-    <form id="form">
+    <header><h1>Student</h1><button id="logout">Log out</button></header>
+    <section data-tab="Home">
+      <select id="who" aria-label="Your name"></select>
+      <div id="donut"><b>–</b></div>
+      <p id="today" class="tile"></p>
+      <div class="row stats" id="stats"></div>
+      <ul id="days"></ul>
+    </section>
+    <section data-tab="Profile">
+<form id="form">
       <img id="preview" alt="Profile photo">
       <label>Change photo<input id="file" type="file" accept="image/*"></label>
       <label>Name<input name="name" type="text" required></label>
@@ -31,9 +34,9 @@
       <div class="row"><button>Save profile</button></div>
       <p id="note" aria-live="polite"></p>
     </form>
-    <h2>Attendance days</h2>
-    <ul id="days"></ul>
+    </section>
   </main>
+  <script src="js/nav.js"></script>
   <script type="module" src="js/guard.js"></script>
 </body>
 </html>

@@ -22,7 +22,12 @@ function draw() {
     line("div", `Attendance: ${percent}`),
     line("div", `Absent: ${count("Absent")}`),
     line("div", `Leave: ${count("On leave")}`));
-  $("days").replaceChildren(...days.map(x => line("li", `${x}: ${records[x][roll]}`)));
+  donut(count("Present"), count("Absent"), count("On leave"), days.length);
+  $("days").replaceChildren(...days.map(x => {
+    const li = line("li", `${x}: ${records[x][roll]}`);
+    li.dataset.status = records[x][roll];
+    return li;
+  }));
 }
 
 $("who").onchange = draw;

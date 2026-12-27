@@ -8,39 +8,36 @@
 </head>
 <body data-role="teacher" hidden>
   <main>
-    <p><button id="logout">Log out</button></p>
-    <h1>Teacher dashboard</h1>
-    <div class="row stats" id="stats"></div>
-    <ul id="requests"></ul>
-    <h2>Manage students</h2>
-    <form id="add">
-      <label>Class<input id="className" required></label>
-      <label>Division<input id="division" required></label>
-      <label>Students, one per line: roll number, name<textarea id="bulk" required placeholder="26253, Full Name"></textarea></label>
-      <div class="row"><button>Add students</button></div>
-      <p id="added" aria-live="polite"></p>
-    </form>
-    <ul id="roster"></ul>
-    <p id="count"></p>
-    <div id="card">
-      <img id="photo" alt="" draggable="false">
-      <b id="name"></b>
-      <span id="info"></span>
-      <span id="roll"></span>
-      <small>Right: present. Left: absent. Up: leave.</small>
-    </div>
-    <div class="row" id="marks">
-      <button data-s="Absent">Absent</button>
-      <button data-s="On leave">On leave</button>
-      <button data-s="Present">Present</button>
-    </div>
-    <section id="report" hidden>
-      <textarea id="msg" aria-label="Report message"></textarea>
-      <div class="row"><a id="wa" target="_blank" rel="noopener">Open in WhatsApp</a></div>
+    <header><h1>Teacher</h1><button id="logout">Log out</button></header>
+    <section data-tab="Home">
+      <div id="donut"><b>–</b></div>
+      <div class="row stats" id="stats"></div>
+      <ul id="requests"></ul>
     </section>
-    <ul id="list"></ul>
-    <div class="row"><button id="undo">Undo</button></div>
+    <section data-tab="Attend">
+      <p id="count"></p>
+      <div id="card"><img id="photo" alt="" draggable="false"><b id="name"></b><span id="info"></span><span id="roll"></span><small>Swipe right: present. Left: absent. Up: leave.</small></div>
+      <div class="row" id="marks"><button data-s="Absent">Absent</button><button data-s="On leave">Leave</button><button data-s="Present">Present</button></div>
+      <div id="report" hidden><textarea id="msg" aria-label="Report message"></textarea><div class="row"><a id="wa" target="_blank" rel="noopener">Open in WhatsApp</a></div></div>
+      <div class="row"><button id="undo">Undo</button></div>
+      <ul id="list"></ul>
+    </section>
+    <section data-tab="Students">
+      <h2>Add student</h2>
+      <form id="add">
+        <label>Classroom<input id="room" list="rooms" required placeholder="SE A"></label>
+        <datalist id="rooms"></datalist>
+        <label>Roll number<input id="newRoll" type="number" min="1" required></label>
+        <label>Name<input id="newName" required></label>
+        <div class="row"><button>Add</button></div>
+        <p id="added" aria-live="polite"></p>
+      </form>
+      <h2>Classrooms</h2>
+      <div id="chips"></div>
+      <div id="roster"></div>
+    </section>
   </main>
+  <script src="js/nav.js"></script>
   <script type="module" src="js/guard.js"></script>
 </body>
 </html>

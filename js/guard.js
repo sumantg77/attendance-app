@@ -15,7 +15,7 @@ onAuthStateChanged(auth, async user => {
     if (students.length) {
       await load("profile");
       await load("app");
-    } else document.getElementById("count").textContent = "Add your students below to start.";
+    } else document.getElementById("count").textContent = "Add students in the Students tab.";
     teacher();
   } else {
     const me = (await getDoc(doc(db, "users", user.uid))).data();
@@ -65,30 +65,38 @@ function load(name) {
 
 function manage() {
   const $ = id => document.getElementById(id);
-  $("roster").replaceChildren(...students.map(s => {
-    const li = document.createElement("li"), b = document.createElement("button");
-    li.textContent = `${s.roll}. ${s.name} (${s.className} ${s.division})`;
-    b.textContent = "Remove";
-    b.onclick = async () => {
-      if (b.textContent === "Remove") { b.textContent = "Tap again to remove"; return; }
-      await deleteDoc(doc(db, "students", String(s.roll)));
-      location.reload();
-    };
-    li.append(b);
-    return li;
-  }));
+  const el = (tag, text, cls = "") => Object.assign(document.createElement(tag), { textContent: text, className: cls });
+  const room = s => `${s.className} ${s.division}`.trim();
+  const rooms = [...new Set(students.map(room))];
+  let chosen = rooms[0];
+  $("rooms").replaceChildren(...rooms.map(r => new Option(r)));
+
+  const draw = () => {
+    $("chips").replaceChildren(...rooms.map(r => {
+      const b = el("button", `${r} (${students.filter(s => room(s) === r).length})`, r === chosen ? "on" : "");
+      b.onclick = () => { chosen = r; draw(); };
+      return b;
+    }));
+    $("roster").replaceChildren(...students.filter(s => room(s) === chosen).map(s => {
+      const card = el("article", "", "id"), del = el("button", "Remove");
+      del.onclick = async () => {
+        if (del.textContent === "Remove") { del.textContent = "Confirm"; return; }
+        await deleteDoc(doc(db, "students", String(s.roll)));
+        location.reload();
+      };
+      card.append(el("i", s.name[0].toUpperCase()), el("b", s.name), el("span", `Roll ${s.roll}`), el("span", room(s)), del);
+      return card;
+    }));
+  };
+  draw();
+
   $("add").onsubmit = async e => {
     e.preventDefault();
-    const lines = $("bulk").value.split("\n").map(l => l.trim()).filter(Boolean);
-    const rows = lines.map(l => l.match(/^(\d+)\s*[,.\t ]\s*(.+)$/));
-    const bad = rows.findIndex(r => !r);
-    if (bad >= 0) { $("added").textContent = `Check this line: ${lines[bad]}`; return; }
+    const roll = Number($("newRoll").value);
+    if (students.some(s => s.roll === roll)) { $("added").textContent = "That roll number already exists."; return; }
+    const [className, ...division] = $("room").value.trim().split(/\s+/);
     try {
-      for (const [, roll, name] of rows) {
-        await setDoc(doc(db, "students", String(Number(roll))), {
-          roll: Number(roll), name, className: $("className").value.trim(), division: $("division").value.trim()
-        });
-      }
+      await setDoc(doc(db, "students", String(roll)), { roll, name: $("newName").value.trim(), className, division: division.join(" ") });
       location.reload();
     } catch (err) {
       $("added").textContent = err.message;

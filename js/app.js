@@ -52,6 +52,7 @@ function draw() {
     box.textContent = `${s}: ${marks.filter(m => m === s).length}`;
     return box;
   }));
+  donut(marks.filter(m => m === "Present").length, marks.filter(m => m === "Absent").length, marks.filter(m => m === "On leave").length, students.length);
   $("report").hidden = !done;
   if (done) {
     $("msg").value = report();
