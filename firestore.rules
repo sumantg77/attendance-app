@@ -17,6 +17,11 @@ service cloud.firestore {
         && request.resource.data.role in ['student', 'parent'];
       allow update, delete: if teacher();
     }
+    match /students/{roll} {
+      allow write: if teacher();
+      allow read: if teacher() || (request.auth != null
+        && me().status == 'approved' && string(me().roll) == roll);
+    }
     match /attendance/{roll} {
       allow write: if teacher();
       allow read: if teacher() || (request.auth != null

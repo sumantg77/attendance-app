@@ -1,4 +1,4 @@
-import { auth, db, beep, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, where, deleteField, onAuthStateChanged, signOut } from "./firebase.js";
+import { auth, db, beep, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, where, deleteField, deleteDoc, getDocs, onAuthStateChanged, signOut } from "./firebase.js";
 const role = document.body.dataset.role;
 const leave = () => location.replace("index.html");
 document.getElementById("logout").onclick = () => signOut(auth);
@@ -8,6 +8,14 @@ onAuthStateChanged(auth, async user => {
   if (role === "teacher") {
     if (!(await getDoc(doc(db, "admins", user.uid))).exists()) return leave();
     document.body.hidden = false;
+    await load("students");
+    const all = await getDocs(collection(db, "students"));
+    students.push(...all.docs.map(d => d.data()).sort((a, b) => a.roll - b.roll));
+    manage();
+    if (students.length) {
+      await load("profile");
+      await load("app");
+    } else document.getElementById("count").textContent = "Add your students below to start.";
     teacher();
   } else {
     const me = (await getDoc(doc(db, "users", user.uid))).data();
@@ -46,19 +54,59 @@ function teacher() {
   });
 }
 
+function load(name) {
+  return new Promise(done => {
+    const s = document.createElement("script");
+    s.src = `js/${name}.js`;
+    s.onload = done;
+    document.body.append(s);
+  });
+}
+
+function manage() {
+  const $ = id => document.getElementById(id);
+  $("roster").replaceChildren(...students.map(s => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    li.textContent = `${s.roll}. ${s.name} (${s.className} ${s.division})`;
+    b.textContent = "Remove";
+    b.onclick = async () => {
+      if (b.textContent === "Remove") { b.textContent = "Tap again to remove"; return; }
+      await deleteDoc(doc(db, "students", String(s.roll)));
+      location.reload();
+    };
+    li.append(b);
+    return li;
+  }));
+  $("add").onsubmit = async e => {
+    e.preventDefault();
+    const lines = $("bulk").value.split("\n").map(l => l.trim()).filter(Boolean);
+    const rows = lines.map(l => l.match(/^(\d+)\s*[,.\t ]\s*(.+)$/));
+    const bad = rows.findIndex(r => !r);
+    if (bad >= 0) { $("added").textContent = `Check this line: ${lines[bad]}`; return; }
+    try {
+      for (const [, roll, name] of rows) {
+        await setDoc(doc(db, "students", String(Number(roll))), {
+          roll: Number(roll), name, className: $("className").value.trim(), division: $("division").value.trim()
+        });
+      }
+      location.reload();
+    } catch (err) {
+      $("added").textContent = err.message;
+    }
+  };
+}
+
 async function family(me) {
+  await load("students");
+  const own = (await getDoc(doc(db, "students", String(me.roll)))).data();
+  students.push(own || { roll: me.roll, name: me.name, className: "", division: "" });
   const record = (await getDoc(doc(db, "attendance", String(me.roll)))).data() || {};
   localStorage.setItem("history", JSON.stringify(Object.fromEntries(
     Object.entries(record).map(([day, status]) => [day, { [me.roll]: status }]))));
-  const files = ["students", "profile", "view"].concat(role === "student" ? ["edit"] : []);
+  const files = ["profile", "view"].concat(role === "student" ? ["edit"] : []);
   const who = document.getElementById("who");
-  for (const [i, f] of files.entries()) {
-    await new Promise(done => {
-      const s = document.createElement("script");
-      s.src = `js/${f}.js`;
-      s.onload = done;
-      document.body.append(s);
-    });
+  for (const f of files) {
+    await load(f);
     // Lock the page to this account's own student.
     if (f === "view") {
       who.value = me.roll;

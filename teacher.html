@@ -12,6 +12,15 @@
     <h1>Teacher dashboard</h1>
     <div class="row stats" id="stats"></div>
     <ul id="requests"></ul>
+    <h2>Manage students</h2>
+    <form id="add">
+      <label>Class<input id="className" required></label>
+      <label>Division<input id="division" required></label>
+      <label>Students, one per line: roll number, name<textarea id="bulk" required placeholder="26253, Full Name"></textarea></label>
+      <div class="row"><button>Add students</button></div>
+      <p id="added" aria-live="polite"></p>
+    </form>
+    <ul id="roster"></ul>
     <p id="count"></p>
     <div id="card">
       <img id="photo" alt="" draggable="false">
@@ -32,9 +41,6 @@
     <ul id="list"></ul>
     <div class="row"><button id="undo">Undo</button></div>
   </main>
-  <script src="js/students.js"></script>
-  <script src="js/profile.js"></script>
-  <script src="js/app.js"></script>
   <script type="module" src="js/guard.js"></script>
 </body>
 </html>
