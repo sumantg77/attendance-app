@@ -22,6 +22,17 @@
       <div class="row"><button id="undo">Undo</button></div>
       <ul id="list"></ul>
     </section>
+    <section data-tab="Timetable">
+      <form id="ttForm">
+        <label>Classroom<select id="ttRoom"></select></label>
+        <label>Day<select id="ttDay"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option></select></label>
+        <label>Time<input id="ttTime" type="time" required></label>
+        <label>Subject<input id="ttSubject" required></label>
+        <div class="row"><button>Add period</button></div>
+        <p id="ttNote" aria-live="polite"></p>
+      </form>
+      <ul id="table"></ul>
+    </section>
     <section data-tab="Students">
       <h2>Add student</h2>
       <form id="add">

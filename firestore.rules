@@ -22,6 +22,15 @@ service cloud.firestore {
       allow read: if teacher() || (request.auth != null
         && me().status == 'approved' && string(me().roll) == roll);
     }
+    function myStudent() {
+      return get(/databases/$(database)/documents/students/$(string(me().roll))).data;
+    }
+    match /timetables/{room} {
+      allow write: if teacher();
+      allow read: if teacher() || (request.auth != null && me().status == 'approved'
+        && (room == myStudent().className + ' ' + myStudent().division
+          || (myStudent().division == '' && room == myStudent().className)));
+    }
     match /attendance/{roll} {
       allow write: if teacher();
       allow read: if teacher() || (request.auth != null

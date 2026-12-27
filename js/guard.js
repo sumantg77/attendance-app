@@ -1,4 +1,5 @@
 import { auth, db, beep, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, where, deleteField, deleteDoc, getDocs, onAuthStateChanged, signOut } from "./firebase.js";
+import { teacherTimetable, familyTimetable } from "./timetable.js";
 const role = document.body.dataset.role;
 const leave = () => location.replace("index.html");
 document.getElementById("logout").onclick = () => signOut(auth);
@@ -12,6 +13,7 @@ onAuthStateChanged(auth, async user => {
     const all = await getDocs(collection(db, "students"));
     students.push(...all.docs.map(d => d.data()).sort((a, b) => a.roll - b.roll));
     manage();
+    teacherTimetable(students);
     if (students.length) {
       await load("profile");
       await load("app");
@@ -21,6 +23,7 @@ onAuthStateChanged(auth, async user => {
     const me = (await getDoc(doc(db, "users", user.uid))).data();
     if (!me || me.status !== "approved" || me.role !== role) return leave();
     await family(me);
+    familyTimetable({ ...me.student }, user.uid);
   }
 });
 
@@ -107,7 +110,8 @@ function manage() {
 async function family(me) {
   await load("students");
   const own = (await getDoc(doc(db, "students", String(me.roll)))).data();
-  students.push(own || { roll: me.roll, name: me.name, className: "", division: "" });
+  me.student = own || { className: "", division: "" };
+  students.push(own ? { ...own } : { roll: me.roll, name: me.name, className: "", division: "" });
   const record = (await getDoc(doc(db, "attendance", String(me.roll)))).data() || {};
   localStorage.setItem("history", JSON.stringify(Object.fromEntries(
     Object.entries(record).map(([day, status]) => [day, { [me.roll]: status }]))));

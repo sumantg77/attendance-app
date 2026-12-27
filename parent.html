@@ -9,6 +9,7 @@
 <body data-role="parent" hidden>
   <main>
     <header><h1>Parent</h1><button id="logout">Log out</button></header>
+    <button id="alert" class="tile" hidden>🔔 Timetable updated. Tap to dismiss.</button>
     <section data-tab="Home">
       <select id="who" aria-label="Your child"></select>
       <div id="donut"><b>–</b></div>
@@ -16,6 +17,7 @@
       <div class="row stats" id="stats"></div>
       <ul id="days"></ul>
     </section>
+    <section data-tab="Timetable"><ul id="table"></ul></section>
   </main>
   <script src="js/nav.js"></script>
   <script type="module" src="js/guard.js"></script>

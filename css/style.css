@@ -72,3 +72,4 @@ li[data-status="On leave"]::before { color: #ffc53d; }
 .id i { width: 3.5rem; height: 3.5rem; border-radius: 50%; display: grid; place-content: center; font: 600 1.5rem system-ui; background: linear-gradient(135deg, #7c4dff, #00c8ff); }
 .id span { color: var(--mute); font-size: .85rem; }
 .id button { width: 100%; padding: .4rem; }
+#alert { width: 100%; border-color: #ffc53d; }
