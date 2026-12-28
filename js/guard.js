@@ -35,6 +35,17 @@ onAuthStateChanged(auth, async user => {
     picker.replaceChildren(...classList.flatMap(c => [roomOf(c), ...(c.batches || []).map(b => `${roomOf(c)} · ${b}`)]).map(x => new Option(x)));
     const saved = sessionStorage.getItem("room");
     if ([...picker.options].some(o => o.value === saved)) picker.value = saved;
+    const mine = (await getDocs(query(collection(db, "slots"), where("teacher", "==", user.uid)))).docs.map(d => d.data());
+    const running = () => {
+      const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+      const live = mine.filter(s => s.day === d.getDay() && m >= s.from && m <= s.to && classList.some(c => roomOf(c) === s.room));
+      if (!live.length) return "";
+      const one = live.length === 1 && live[0].batch ? `${live[0].room} · ${live[0].batch}` : live[0].room;
+      return [...picker.options].some(o => o.value === one) ? one : live[0].room;
+    };
+    if (running()) picker.value = running();
+    picker.parentElement.hidden = !!running();
+    setInterval(() => { if (running() && running() !== picker.value) location.reload(); }, 30000);
     sessionStorage.setItem("room", picker.value);
     picker.onchange = () => { sessionStorage.setItem("room", picker.value); location.reload(); };
     const [activeRoom, activeBatch] = picker.value.split(" · ");

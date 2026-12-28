@@ -2,14 +2,18 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Subject teacher</title><link rel="stylesheet" href="css/style.css"></head>
 <body hidden><main>
   <header><h1>Subject teacher</h1><button id="logout">Log out</button></header>
+  <section data-tab="Attend">
   <p id="info" class="tile"></p>
   <div id="take" hidden>
     <p id="count"></p>
     <div id="card"><img id="photo" alt="" draggable="false"><b id="name"></b><span id="roll"></span><small>Right: present. Left: absent. Up: leave.</small></div>
     <div class="row" id="marks"><button data-s="Absent">Absent</button><button data-s="On leave">Leave</button><button data-s="Present">Present</button></div>
-    <div class="row"><button id="undo">Undo</button><button id="all">Mark rest present</button></div>
+    <div class="row"><button id="undo">Undo</button></div>
   </div>
-  <ul id="pupils"></ul>
+  <details><summary>Marked students</summary><ul id="pupils"></ul></details>
   <div class="row"><button id="save" hidden>Save attendance</button></div>
   <p id="said" aria-live="polite"></p>
-</main><script type="module" src="js/subject.js"></script><script type="module" src="js/notice.js"></script></body></html>
+  </section>
+  <section data-tab="Timetable"><div id="myweek"></div></section>
+</main>
+<script src="js/nav.js"></script><script type="module" src="js/subject.js"></script><script type="module" src="js/notice.js"></script></body></html>

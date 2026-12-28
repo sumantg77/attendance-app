@@ -29,7 +29,7 @@ onAuthStateChanged(auth, async user => {
   all.sort((a, b) => a.day - b.day || a.from - b.from).forEach(x =>
     week.append(Object.assign(document.createElement("li"), { textContent: `${DAYS[x.day]}: ${line(x)}` })));
   $("info").after(upcoming);
-  $("save").parentElement.after(Object.assign(document.createElement("h2"), { textContent: "My timetable" }), week);
+  $("myweek").replaceChildren(week);
   // Open the attendance list when a lecture starts.
   if (!live) setInterval(() => {
     const t = new Date(), m = t.getHours() * 60 + t.getMinutes();
@@ -69,7 +69,6 @@ onAuthStateChanged(auth, async user => {
   const mark = status => { const p = pending(); if (!p) return; marks[p.roll] = status; order.push(p.roll); draw(); };
   document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => mark(b.dataset.s));
   $("undo").onclick = () => { delete marks[order.pop()]; draw(); };
-  $("all").onclick = () => { while (pending()) { const p = pending(); marks[p.roll] = "Present"; order.push(p.roll); } draw(); };
   let start = null;
   const way = (x, y) => y < -80 && -y > Math.abs(x) ? "On leave" : x > 80 ? "Present" : x < -80 ? "Absent" : "";
   card.onpointerdown = e => { start = [e.clientX, e.clientY]; card.setPointerCapture(e.pointerId); };

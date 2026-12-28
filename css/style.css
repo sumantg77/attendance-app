@@ -93,3 +93,15 @@ header h1 { flex: 1; font-size: 1.35rem; }
 #fab { position: static; order: 1; width: auto; height: auto; padding: .35rem .7rem; border-radius: 1rem; box-shadow: none; }
 #fab span { font-size: 1rem; }
 header #logout { order: 2; }
+main { padding-top: .6rem; }
+h1 { font-size: 1.35rem; }
+h2 { font-size: 1.1rem; margin: .6rem 0; }
+#card { height: clamp(15rem, 46vh, 22rem); padding: .8rem; }
+#photo { width: 6.5rem; height: 6.5rem; margin-bottom: .4rem; }
+#name { font-size: 1.35rem; }
+.row { margin-top: .6rem; }
+.tile { padding: .8rem; margin: .5rem 0; font-size: 1rem; }
+#donut { width: 9rem; height: 9rem; } #donut b { width: 6.6rem; height: 6.6rem; }
+summary { padding: .7rem .9rem; margin: .5rem 0; cursor: pointer; border: 1px solid var(--edge); border-radius: 1rem; background: var(--glass); }
+.seg { display: flex; gap: .3rem; margin: .4rem 0; padding: .25rem; border: 1px solid var(--edge); border-radius: 1.2rem; }
+.seg button { padding: .5rem; }

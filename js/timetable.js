@@ -44,9 +44,10 @@ function show(list, remove, room = "", mine = null, edit = null) {
     Object.assign(document.createElement("span"), { className: "lec", textContent: "Lecture" }),
     Object.assign(document.createElement("span"), { className: "prac", textContent: "Practical" }),
     mine === null ? "" : mine ? ` Your batch: ${mine}` : " No batch set. Ask your teacher to add yours.");
-  $("table").replaceChildren(legend, ...DAYS.filter(d => entries.some(e => e.day === d)).flatMap(d => [
-    Object.assign(document.createElement("h3"), { textContent: d }),
-    ...entries.filter(e => e.day === d).sort((a, b) => a.time.localeCompare(b.time) || (a.batch || "").localeCompare(b.batch || "")).map(e => {
+  $("table").replaceChildren(legend, ...DAYS.filter(d => entries.some(e => e.day === d)).map(d => {
+    const block = document.createElement("details");
+    block.open = d === ["Sunday", ...DAYS][new Date().getDay()];
+    block.append(Object.assign(document.createElement("summary"), { textContent: d }), ...entries.filter(e => e.day === d).sort((a, b) => a.time.localeCompare(b.time) || (a.batch || "").localeCompare(b.batch || "")).map(e => {
       const li = document.createElement("li");
       li.className = e.batch ? "prac" : "lec";
       li.textContent = `${e.time}${e.end ? " to " + e.end : ""}  ${name(e)}`;
@@ -61,8 +62,9 @@ function show(list, remove, room = "", mine = null, edit = null) {
         li.append(b);
       }
       return li;
-    })
-  ]));
+    }));
+    return block;
+  }));
 }
 
 export function teacherTimetable(students) {
@@ -76,6 +78,7 @@ export function teacherTimetable(students) {
   // Load a saved period back into the form.
   const edit = e => {
     editing = e;
+    [...document.querySelectorAll(".seg button")].find(b => b.textContent === "Add period")?.click();
     $("ttDay").value = e.day;
     $("ttTime").value = e.time;
     $("ttEnd").value = e.end || "";

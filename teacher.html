@@ -20,11 +20,12 @@
       <div id="card"><img id="photo" alt="" draggable="false"><b id="name"></b><span id="info"></span><span id="roll"></span><small>Swipe right: present. Left: absent. Up: leave.</small></div>
       <div class="row" id="marks"><button data-s="Absent">Absent</button><button data-s="On leave">Leave</button><button data-s="Present">Present</button></div>
       <div id="report" hidden><textarea id="msg" aria-label="Report message"></textarea><div class="row"><a id="wa" target="_blank" rel="noopener">Open in WhatsApp</a></div></div>
-      <div class="row"><button id="undo">Undo</button><button id="all">Mark rest present</button></div>
-      <ul id="list"></ul>
+      <div class="row"><button id="undo">Undo</button></div>
+      <details><summary>Marked students</summary><ul id="list"></ul></details>
     </section>
     <section data-tab="Timetable">
-      <form id="ttForm">
+      <ul id="table" data-sub="Week"></ul>
+      <form id="ttForm" data-sub="Add period">
         <label>Class teacher name<input id="classTeacher"></label>
         <label>Classroom<select id="ttRoom"></select></label>
         <label>Day<select id="ttDay"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option></select></label>
@@ -37,7 +38,6 @@
         <div class="row"><button>Add period</button></div>
         <p id="ttNote" aria-live="polite"></p>
       </form>
-      <ul id="table"></ul>
     </section>
     <section data-tab="Add">
       <h2>Add student</h2>

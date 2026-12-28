@@ -47,7 +47,7 @@ function link() {
 function draw() {
   const i = marks.length;
   const done = i === students.length;
-  card.hidden = $("marks").hidden = $("all").hidden = done;
+  card.hidden = $("marks").hidden = done;
   card.style.transform = "";
   glow(null);
   $("stats").replaceChildren(...["Present", "Absent", "On leave"].map(s => {
@@ -153,11 +153,5 @@ card.onpointercancel = () => { start = null; draw(); };
 
 document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => mark(b.dataset.s));
 $("msg").oninput = link;
-$("all").onclick = () => {
-  if (busy) return;
-  while (marks.length < students.length) marks.push("Present");
-  save();
-  draw();
-};
 $("undo").onclick = () => { if (busy) return; marks.pop(); save(); draw(); };
 draw();
