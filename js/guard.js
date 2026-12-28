@@ -47,6 +47,7 @@ onAuthStateChanged(auth, async user => {
       students.sort((a, b) => Number(a.roll) - Number(b.roll)); // local edits must not change the order
       await load("app");
     } else document.getElementById("count").textContent = "Add students in the Students tab.";
+    await lockAttend(user.uid, picker.value);
     teacher();
   } else {
     const me = (await getDoc(doc(db, "users", user.uid))).data();
@@ -55,6 +56,27 @@ onAuthStateChanged(auth, async user => {
     familyTimetable({ ...me.student }, user.uid);
   }
 });
+
+// The swipe card opens only during this teacher's own lecture for the chosen class.
+async function lockAttend(uid, chosen) {
+  const [room, batch] = chosen.split(" · ");
+  const slots = (await getDocs(query(collection(db, "slots"), where("teacher", "==", uid)))).docs.map(d => d.data());
+  const count = document.getElementById("count");
+  const section = count.parentElement;
+  const note = document.createElement("p");
+  note.className = "tile";
+  count.before(note);
+  const check = () => {
+    const d = new Date(), mins = d.getHours() * 60 + d.getMinutes();
+    const live = slots.find(s => s.room === room && s.day === d.getDay() && mins >= s.from && mins <= s.to + 10
+      && (!s.batch || s.batch === batch));
+    section.classList.toggle("locked", !live);
+    note.textContent = live ? `Your lecture: ${live.subject}`
+      : "Attendance is closed. It opens during your own lecture for this class. For a practical, choose your batch above.";
+  };
+  check();
+  setInterval(check, 20000);
+}
 
 function teacher() {
   // Send only the marks that changed, together, a few seconds after the last swipe.

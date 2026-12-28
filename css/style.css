@@ -85,3 +85,4 @@ li.prac, .legend .prac { background: rgba(255,150,40,.24); border: 1px solid #fb
 #fab { position: fixed; z-index: 6; right: .8rem; bottom: 6rem; width: 4.6rem; height: 4.6rem; flex: 0; padding: .3rem; border-radius: 50%; background: #6c47ff; box-shadow: 0 0 30px rgba(124,77,255,.7); font-size: .75rem; }
 #fab span { display: block; font-size: 1.6rem; line-height: 1.2; }
 #panel { position: fixed; z-index: 7; inset: 0; overflow: auto; padding: 1.5rem max(1rem, calc(50% - 13rem)); background: #0b0c1d; }
+.locked #card, .locked #marks, .locked #undo { display: none !important; }

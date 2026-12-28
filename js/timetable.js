@@ -32,7 +32,7 @@ function expand(entries) {
   });
 }
 
-function show(list, remove, room = "", mine = null) {
+function show(list, remove, room = "", mine = null, edit = null) {
   // mine is the student's batch; null means the teacher, who sees every batch.
   const entries = expand(list).filter(e => mine === null || !e.batch || e.batch === mine);
   latest = entries;
@@ -50,6 +50,11 @@ function show(list, remove, room = "", mine = null) {
       const li = document.createElement("li");
       li.className = e.batch ? "prac" : "lec";
       li.textContent = `${e.time}${e.end ? " to " + e.end : ""}  ${name(e)}`;
+      if (edit) {
+        const b = Object.assign(document.createElement("button"), { textContent: "Edit", type: "button" });
+        b.onclick = () => edit(e);
+        li.append(b);
+      }
       if (remove) {
         const b = Object.assign(document.createElement("button"), { textContent: "Remove", type: "button" });
         b.onclick = () => remove(e.src || e);
@@ -65,7 +70,22 @@ export function teacherTimetable(students) {
   $("ttRoom").replaceChildren(...rooms.map(r => new Option(r)));
   const chosen = sessionStorage.getItem("room");
   if (rooms.includes(chosen)) $("ttRoom").value = chosen;
-  let entries = [], stop, ready = false;
+  let entries = [], stop, ready = false, editing = null;
+  const button = $("ttForm").querySelector("button");
+  const done = () => { editing = null; button.textContent = "Add period"; };
+  // Load a saved period back into the form.
+  const edit = e => {
+    editing = e;
+    $("ttDay").value = e.day;
+    $("ttTime").value = e.time;
+    $("ttEnd").value = e.end || "";
+    $("ttTeacher").value = [...$("ttTeacher").options].find(o => o.text === e.teacherName)?.value || "";
+    const inputs = [$("ttSubject"), ...$("ttBatches").querySelectorAll("input")];
+    inputs.forEach(i => i.value = i.name === e.batch || (!e.batch && i === $("ttSubject")) ? e.subject : "");
+    button.textContent = "Save changes";
+    $("ttNote").textContent = "Change the details, then tap Save changes.";
+    $("ttForm").scrollIntoView();
+  };
   const save = list => setDoc(doc(db, "timetables", $("ttRoom").value), { entries: list, updatedAt: Date.now() }, { merge: true })
     .then(() => $("ttNote").textContent = "Saved. Students and parents will be alerted.")
     .catch(e => $("ttNote").textContent = e.message);
@@ -79,11 +99,12 @@ export function teacherTimetable(students) {
       return l;
     }));
   };
-  getDocs(query(collection(db, "admins"), where("role", "in", ["subject", "both"]))).then(found =>
+  getDocs(query(collection(db, "admins"), where("role", "in", ["teacher", "subject", "both"]))).then(found =>
     $("ttTeacher").replaceChildren(new Option("Not assigned", ""), ...found.docs.map(t => new Option(t.data().name, t.id))));
   $("classTeacher").onchange = () => setDoc(doc(db, "timetables", $("ttRoom").value),
     { classTeacher: $("classTeacher").value.trim(), entries, updatedAt: Date.now() }, { merge: true });
   const watch = () => {
+    done();
     boxes();
     if (stop) stop();
     ready = false;
@@ -95,7 +116,7 @@ export function teacherTimetable(students) {
       show(entries, e => {
         if (e.slot) deleteDoc(doc(db, "slots", e.slot));
         save(entries.filter(x => x !== e));
-      }, $("ttRoom").value);
+      }, $("ttRoom").value, null, edit);
     }, e => $("ttNote").textContent = e.message);
   };
   $("ttRoom").onchange = watch;
@@ -119,7 +140,16 @@ export function teacherTimetable(students) {
         day: DAYS.indexOf(e.day) + 1, from: minutes(e.time), to: minutes(e.end), start: e.time
       }).catch(err => $("ttNote").textContent = err.message);
     });
-    save([...entries, ...added]);
+    let kept = entries;
+    if (editing) {
+      const original = editing.src || editing;
+      kept = entries.filter(x => x !== original);
+      // Keep the other batches of an old one-line practical.
+      if (editing.src) kept = kept.concat(expand([original]).filter(x => x.batch !== editing.batch).map(({ src, ...x }) => x));
+      if (editing.slot) deleteDoc(doc(db, "slots", editing.slot)).catch(err => $("ttNote").textContent = err.message);
+      done();
+    }
+    save([...kept, ...added]);
     [$("ttSubject"), ...inputs].forEach(i => i.value = "");
   };
 }
