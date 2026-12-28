@@ -36,34 +36,67 @@ onAuthStateChanged(auth, async user => {
     if (all.some(x => x.day === t.getDay() && m >= x.from && m <= x.to + 10)) location.reload();
   }, 30000);
   if (!live) { $("info").textContent = "You have no lecture now. Attendance opens during your own lecture."; return; }
-  const slot = live.data();
-  $("info").textContent = `${slot.subject}: ${slot.room} ${slot.batch}`;
-  const found = await getDocs(query(collection(db, "students"), where("className", "==", slot.className), where("division", "==", slot.division)));
-  const list = found.docs.map(x => x.data()).filter(s => !slot.batch || s.batch === slot.batch).sort((a, b) => a.roll - b.roll);
-  const marks = {};
-  $("pupils").replaceChildren(...list.map(s => {
-    const li = document.createElement("li"), row = document.createElement("div");
-    li.textContent = `${s.roll}. ${s.name}`;
-    row.className = "row";
-    ["Present", "Absent", "On leave"].forEach(status => {
-      const b = document.createElement("button");
-      b.textContent = status;
-      b.onclick = () => { marks[s.roll] = status; [...row.children].forEach(x => x.classList.toggle("on", x === b)); };
-      row.append(b);
-    });
-    li.append(row);
-    return li;
-  }));
+
+  // Every period of yours that is running now, so two practical batches appear together.
+  const running = slots.filter(x => { const v = x.data(); return v.day === day && mins >= v.from && mins <= v.to + 10; });
+  $("info").textContent = running.map(x => `${x.data().subject}: ${x.data().room} ${x.data().batch}`).join(" | ");
+  const byRoll = new Map();
+  for (const x of running) {
+    const v = x.data();
+    const found = await getDocs(query(collection(db, "students"), where("className", "==", v.className), where("division", "==", v.division)));
+    found.docs.map(d => d.data()).filter(p => !v.batch || p.batch === v.batch)
+      .forEach(p => byRoll.set(p.roll, { ...p, id: x.id, slot: v }));
+  }
+  const list = [...byRoll.values()].sort((a, b) => a.roll - b.roll);
+  const marks = {}, order = [];
+  const card = $("card");
+  const pending = () => list.find(p => !marks[p.roll]);
+  const draw = () => {
+    const p = pending();
+    $("take").hidden = false;
+    card.hidden = $("marks").hidden = !p;
+    card.style.transform = ""; card.dataset.glow = "";
+    $("count").textContent = `${order.length} of ${list.length} marked`;
+    if (p) {
+      $("photo").hidden = !p.photo;
+      if (p.photo) $("photo").src = p.photo;
+      $("name").textContent = p.name;
+      $("roll").textContent = `Roll no: ${p.roll} ${p.batch || ""}`;
+    }
+    $("pupils").replaceChildren(...list.filter(x => marks[x.roll]).map(x =>
+      Object.assign(document.createElement("li"), { textContent: `${x.roll}. ${x.name}: ${marks[x.roll]}` })));
+  };
+  const mark = status => { const p = pending(); if (!p) return; marks[p.roll] = status; order.push(p.roll); draw(); };
+  document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => mark(b.dataset.s));
+  $("undo").onclick = () => { delete marks[order.pop()]; draw(); };
+  $("all").onclick = () => { while (pending()) { const p = pending(); marks[p.roll] = "Present"; order.push(p.roll); } draw(); };
+  let start = null;
+  const way = (x, y) => y < -80 && -y > Math.abs(x) ? "On leave" : x > 80 ? "Present" : x < -80 ? "Absent" : "";
+  card.onpointerdown = e => { start = [e.clientX, e.clientY]; card.setPointerCapture(e.pointerId); };
+  card.onpointermove = e => {
+    if (!start) return;
+    const x = e.clientX - start[0], y = e.clientY - start[1];
+    card.style.transform = `translate(${x}px, ${y}px) rotate(${x / 18}deg)`;
+    card.dataset.glow = way(x, y);
+  };
+  card.onpointerup = e => {
+    if (!start) return;
+    const status = way(e.clientX - start[0], e.clientY - start[1]);
+    start = null;
+    status ? mark(status) : draw();
+  };
+  card.onpointercancel = () => { start = null; draw(); };
+  draw();
   $("save").hidden = false;
   $("save").onclick = async () => {
     const now = new Date(), date = { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
-    const id = `${live.id}_${date.y * 10000 + date.m * 100 + date.d}`;
+    const stamp = date.y * 10000 + date.m * 100 + date.d;
     const batch = writeBatch(db);
-    Object.entries(marks).forEach(([roll, status]) => batch.set(doc(db, "attendance", roll, "lectures", id),
-      { ...date, status, slot: live.id, subject: slot.subject, time: slot.start }));
+    list.filter(p => marks[p.roll]).forEach(p => batch.set(doc(db, "attendance", String(p.roll), "lectures", `${p.id}_${stamp}`),
+      { ...date, status: marks[p.roll], slot: p.id, subject: p.slot.subject, time: p.slot.start }));
     try {
       await batch.commit();
-      $("said").textContent = `Saved ${Object.keys(marks).length} of ${list.length} students.`;
+      $("said").textContent = `Saved ${order.length} of ${list.length} students.`;
     } catch (e) { $("said").textContent = "Not saved. Your lecture time may be over."; }
   };
 });

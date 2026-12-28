@@ -9,7 +9,8 @@ const note = make("p"), row = make("div", { className: "row" });
 text.setAttribute("aria-label", "Notice");
 row.append(write, close);
 panel.append(make("h2", { textContent: "Today's notice board" }), list, text, note, row);
-document.body.append(fab, panel);
+(document.querySelector("header") || document.body).append(fab);
+document.body.append(panel);
 fab.onclick = () => panel.hidden = !panel.hidden;
 close.onclick = () => panel.hidden = true;
 
