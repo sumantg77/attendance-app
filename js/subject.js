@@ -97,6 +97,9 @@ onAuthStateChanged(auth, async user => {
     try {
       await batch.commit();
       $("said").textContent = `Saved ${order.length} of ${list.length} students.`;
+      const names = st => list.filter(p => marks[p.roll] === st).map(p => `${p.roll}. ${p.name}`).join("\n") || "None";
+      const report = `Attendance, ${$("info").textContent}, ${now.toLocaleDateString("en-IN")}\nPresent: ${list.filter(p => marks[p.roll] === "Present").length} of ${list.length}\n\nAbsent:\n${names("Absent")}\n\nOn leave:\n${names("On leave")}`;
+      $("said").append(" ", Object.assign(document.createElement("a"), { textContent: "Send report on WhatsApp", href: "https://wa.me/?text=" + encodeURIComponent(report), target: "_blank", rel: "noopener" }));
     } catch (e) { $("said").textContent = "Not saved. Your lecture time may be over."; }
   };
 });

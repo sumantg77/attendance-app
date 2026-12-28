@@ -68,8 +68,10 @@ async function lockAttend(uid, chosen) {
   count.before(note);
   const check = () => {
     const d = new Date(), mins = d.getHours() * 60 + d.getMinutes();
-    const live = slots.find(s => s.room === room && s.day === d.getDay() && mins >= s.from && mins <= s.to + 10
-      && (!s.batch || s.batch === batch));
+    const now = slots.filter(s => s.room === room && s.day === d.getDay() && mins >= s.from && mins <= s.to + 10);
+    // The whole division opens when her running practicals cover every student's batch.
+    const live = now.find(s => !s.batch || s.batch === batch)
+      || (!batch && students.length && students.every(p => now.some(s => s.batch === p.batch)) ? now[0] : null);
     section.classList.toggle("locked", !live);
     note.textContent = live ? `Your lecture: ${live.subject}`
       : "Attendance is closed. It opens during your own lecture for this class. For a practical, choose your batch above.";
