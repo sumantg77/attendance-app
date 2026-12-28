@@ -13,6 +13,28 @@ onAuthStateChanged(auth, async user => {
   const d = new Date(), mins = d.getHours() * 60 + d.getMinutes(), day = d.getDay();
   const slots = (await getDocs(query(collection(db, "slots"), where("teacher", "==", user.uid)))).docs;
   const live = slots.find(s => s.data().day === day && mins >= s.data().from && mins <= s.data().to + 10);
+  // Next lecture and the week's timings.
+  const DAYS = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const line = x => `${clock(x.from)} to ${clock(x.to)}  ${x.subject}, ${x.room} ${x.batch}`;
+  const all = slots.map(x => x.data());
+  // Minutes from now until a lecture next starts.
+  const wait = x => ((x.day - day + 7) % 7 * 1440 + x.from - mins + 10080) % 10080;
+  const next = all.filter(x => wait(x) > 0).sort((a, b) => wait(a) - wait(b))[0];
+  const upcoming = document.createElement("p");
+  upcoming.className = "tile";
+  upcoming.textContent = next ? `Upcoming: ${next.day === day ? "Today" : DAYS[next.day]}, ${line(next)}`
+    : "No lectures assigned to you yet. Ask your class teacher to add you to the timetable.";
+  const week = document.createElement("ul");
+  all.sort((a, b) => a.day - b.day || a.from - b.from).forEach(x =>
+    week.append(Object.assign(document.createElement("li"), { textContent: `${DAYS[x.day]}: ${line(x)}` })));
+  $("info").after(upcoming);
+  $("save").parentElement.after(Object.assign(document.createElement("h2"), { textContent: "My timetable" }), week);
+  // Open the attendance list when a lecture starts.
+  if (!live) setInterval(() => {
+    const t = new Date(), m = t.getHours() * 60 + t.getMinutes();
+    if (all.some(x => x.day === t.getDay() && m >= x.from && m <= x.to + 10)) location.reload();
+  }, 30000);
   if (!live) { $("info").textContent = "You have no lecture now. Attendance opens during your own lecture."; return; }
   const slot = live.data();
   $("info").textContent = `${slot.subject}: ${slot.room} ${slot.batch}`;
