@@ -12,7 +12,7 @@ function line(tag, text) {
 
 function draw() {
   const roll = $("who").value;
-  const days = Object.keys(records).filter(d => records[d][roll]).sort().reverse();
+  const days = Object.keys(records).filter(d => records[d][roll]).filter((d, _, all) => d.length > 10 || !all.some(x => x.startsWith(d + " "))).sort().reverse();
   const count = s => days.filter(d => records[d][roll] === s).length;
   const d = new Date();
   const today = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, "0")).join("-");

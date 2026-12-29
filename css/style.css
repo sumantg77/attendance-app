@@ -105,3 +105,11 @@ h2 { font-size: 1.1rem; margin: .6rem 0; }
 summary { padding: .7rem .9rem; margin: .5rem 0; cursor: pointer; border: 1px solid var(--edge); border-radius: 1rem; background: var(--glass); }
 .seg { display: flex; gap: .3rem; margin: .4rem 0; padding: .25rem; border: 1px solid var(--edge); border-radius: 1.2rem; }
 .seg button { padding: .5rem; }
+.offline { padding: .6rem; text-align: center; border: 1px solid #ffc53d; border-radius: 1rem; }
+.login main { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+.brand { display: grid; justify-items: center; text-align: center; gap: .3rem; }
+.brand i { width: 4rem; height: 4rem; display: grid; place-content: center; border-radius: 1.3rem; font: 700 2rem system-ui; background: linear-gradient(135deg, #7c4dff, #00c8ff); box-shadow: 0 0 35px rgba(124,77,255,.6); }
+.brand b { font-size: 1.5rem; } .brand span { color: var(--mute); font-size: .85rem; }
+.login h1 { text-align: center; margin-top: 1rem; }
+#go { background: linear-gradient(135deg, #7c4dff, #4f7cff); }
+.login #switch { border: 0; background: none; color: #8fd8ff; }

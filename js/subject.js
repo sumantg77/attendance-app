@@ -93,12 +93,14 @@ onAuthStateChanged(auth, async user => {
     const batch = writeBatch(db);
     list.filter(p => marks[p.roll]).forEach(p => batch.set(doc(db, "attendance", String(p.roll), "lectures", `${p.id}_${stamp}`),
       { ...date, status: marks[p.roll], slot: p.id, subject: p.slot.subject, time: p.slot.start }));
+    const slow = setTimeout(() => $("said").textContent = "Waiting for internet. Keep the app open until it says Saved.", 4000);
     try {
       await batch.commit();
+      clearTimeout(slow);
       $("said").textContent = `Saved ${order.length} of ${list.length} students.`;
       const names = st => list.filter(p => marks[p.roll] === st).map(p => `${p.roll}. ${p.name}`).join("\n") || "None";
       const report = `Attendance, ${$("info").textContent}, ${now.toLocaleDateString("en-IN")}\nPresent: ${list.filter(p => marks[p.roll] === "Present").length} of ${list.length}\n\nAbsent:\n${names("Absent")}\n\nOn leave:\n${names("On leave")}`;
       $("said").append(" ", Object.assign(document.createElement("a"), { textContent: "Send report on WhatsApp", href: "https://wa.me/?text=" + encodeURIComponent(report), target: "_blank", rel: "noopener" }));
-    } catch (e) { $("said").textContent = "Not saved. Your lecture time may be over."; }
+    } catch (e) { clearTimeout(slow); $("said").textContent = "Not saved. Your lecture time may be over."; }
   };
 });

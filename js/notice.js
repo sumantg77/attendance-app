@@ -1,6 +1,12 @@
 import { auth, db, doc, getDoc, addDoc, collection, query, where, onSnapshot, onAuthStateChanged } from "./firebase.js";
 const make = (tag, props = {}) => Object.assign(document.createElement(tag), props);
 
+const offline = make("p", { className: "offline", textContent: "You are offline. Changes are not uploaded yet." });
+const net = () => offline.hidden = navigator.onLine;
+addEventListener("online", net);
+addEventListener("offline", net);
+net();
+document.querySelector("main").prepend(offline);
 const fab = make("button", { id: "fab", innerHTML: "<span>📌</span>Notice" });
 const panel = make("div", { id: "panel", hidden: true });
 const list = make("ul"), text = make("textarea", { hidden: true, placeholder: "Write today's notice" });

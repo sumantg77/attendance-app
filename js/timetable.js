@@ -124,7 +124,7 @@ export function teacherTimetable(students) {
   };
   $("ttRoom").onchange = watch;
   watch();
-  $("ttForm").onsubmit = e => {
+  $("ttForm").onsubmit = async e => {
     e.preventDefault();
     if (!ready) { $("ttNote").textContent = "Add students first, or wait a moment."; return; }
     if ($("ttEnd").value <= $("ttTime").value) { $("ttNote").textContent = "End time must be after start time."; return; }
@@ -133,6 +133,20 @@ export function teacherTimetable(students) {
     const added = [{ name: "", value: $("ttSubject").value }, ...inputs]
       .filter(i => i.value.trim()).map(i => ({ ...slot, batch: i.name, subject: i.value.trim() }));
     if (!added.length) { $("ttNote").textContent = "Type a subject first."; return; }
+    const old = editing ? editing.src || editing : null;
+    const from = $("ttTime").value, to = $("ttEnd").value, day = $("ttDay").value;
+    const overlaps = (a, b) => a < to && from < b;
+    const busy = entries.find(x => x !== old && x.day === day && overlaps(x.time, x.end || x.time)
+      && added.some(n => !n.batch || !x.batch || n.batch === x.batch));
+    if (busy) { $("ttNote").textContent = `Clash: this class already has ${busy.subject} at ${busy.time}.`; return; }
+    const who = $("ttTeacher").value;
+    if (who) {
+      const mins = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+      const theirs = await getDocs(query(collection(db, "slots"), where("teacher", "==", who)));
+      const other = theirs.docs.map(d => d.data()).find(s => s.room !== $("ttRoom").value
+        && s.day === DAYS.indexOf(day) + 1 && s.from < mins(to) && mins(from) < s.to);
+      if (other) { $("ttNote").textContent = `Clash: this teacher is in ${other.room} then.`; return; }
+    }
     const uid = $("ttTeacher").value, c = students.find(x => room(x) === $("ttRoom").value);
     const minutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
     if (uid) added.forEach((e, i) => {

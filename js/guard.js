@@ -107,7 +107,7 @@ function teacher() {
     changed.forEach(s => sent[s.id] = today[s.id] || "");
     localStorage.setItem("sent:" + key, JSON.stringify(sent));
   };
-  const later = () => { clearTimeout(timer); timer = setTimeout(push, 3000); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(push, 300); };
   addEventListener("attendance-saved", later);
   push();
 
@@ -122,7 +122,11 @@ function teacher() {
       const text = `🔔 ${u.name} (${u.role}), roll ${u.roll}. @${u.username} ${u.email}`;
       li.textContent = text;
       getDoc(doc(db, "students", String(u.roll))).then(m =>
-        li.firstChild.textContent = `${text} List: ${m.data()?.name || "no such student"}`);
+        li.insertBefore(document.createTextNode(` List: ${m.data()?.name || "no such student"}`), b));
+      getDocs(query(collection(db, "users"), where("roll", "==", u.roll))).then(r => {
+        if (r.docs.some(x => x.id !== d.id && x.data().role === u.role && x.data().status === "approved"))
+          li.prepend(`⚠ Another ${u.role} account already uses this roll number. `);
+      });
       b.textContent = "Approve";
       b.onclick = () => updateDoc(d.ref, { status: "approved" });
       li.append(b);
