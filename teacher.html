@@ -25,6 +25,16 @@
     </section>
     <section data-tab="Timetable">
       <ul id="table" data-sub="Week"></ul>
+      <div data-sub="Quick fill">
+        <label>Classroom<select id="qRoom"></select></label>
+        <div class="row"><button type="button" id="qSheet">Fill from MK FY B sheet</button></div>
+        <label>Day<select id="qDay"></select></label>
+        <p>Lecture: type EGM. Practical: B1,B2,B3 such as EGM,EDG,EDG. For two hours, type the same in both rows.</p>
+        <div id="qGrid"></div>
+        <details><summary>Teacher for each subject</summary><div id="qTeachers"></div></details>
+        <div class="row"><button type="button" id="qSave">Save whole week</button></div>
+        <p id="qNote" aria-live="polite"></p>
+      </div>
       <form id="ttForm" data-sub="Add period">
         <label>Class teacher name<input id="classTeacher"></label>
         <label>Classroom<select id="ttRoom"></select></label>

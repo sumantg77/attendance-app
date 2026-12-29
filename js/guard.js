@@ -1,4 +1,5 @@
 import { auth, db, beep, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, where, deleteField, deleteDoc, getDocs, writeBatch, onAuthStateChanged, signOut } from "./firebase.js";
+import { quickFill } from "./quickfill.js";
 import { teacherTimetable, familyTimetable } from "./timetable.js";
 const role = document.body.dataset.role;
 const roomOf = s => `${s.className} ${s.division}`.trim();
@@ -53,6 +54,7 @@ onAuthStateChanged(auth, async user => {
     if (active) students.push(...(await inRoom(active)).filter(s => !activeBatch || s.batch === activeBatch));
     manage();
     teacherTimetable(classList);
+    quickFill(classList);
     if (students.length) {
       await load("profile");
       students.sort((a, b) => Number(a.roll) - Number(b.roll)); // local edits must not change the order
