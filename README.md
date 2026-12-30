@@ -35,3 +35,8 @@ Before deploying the new Firestore rules, an Admin must open each existing Class
 4. If no batches are configured for a classroom, the Batch field shows that no batch is configured and remains optional. Configure batches in Admin before using batch-wise practical attendance.
 
 Changing batch names after timetables or student records have been created may require updating those records to use the new names.
+
+
+## Class teacher student form visibility
+
+The Class Teacher page no longer contains Course, Branch, Year, or Division controls in the Add Student form. The classroom is taken from the teacher's assigned classroom. The only entry fields are Batch, Roll number, and Student name. The Batch list is loaded from that classroom's Admin-managed batch configuration. Adding students is disabled until the Admin configures at least one batch for the assigned classroom.

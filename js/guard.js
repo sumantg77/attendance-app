@@ -156,86 +156,38 @@ function manage(staff) {
   const room = s => `${s.className} ${s.division}`.trim();
   const rooms = classList.map(room);
   let chosen = rooms[0];
-  const COURSES = {
-    BTech: [["CSE", "Civil", "Mechanical", "Electrical", "Mechatronics"], ["FY", "SY", "TY", "Final"]],
-    Diploma: [["AIML", "Civil & Environmental", "Mechatronics"], ["FY", "SY", "TY"]]
-  };
-  // Lists show the standard choices, ones already used, and "+ Custom".
-  const used = classList.map(c => {
-    const w = c.className.split(" ");
-    return { course: w[0], branch: w.slice(1, -1).join(" "), year: w[w.length - 1] };
-  });
-  const custom = () => new Option("+ Custom…", "custom");
-  const fill = (id, values) => {
-    const list = [...new Set(values)].filter(Boolean).map(x => new Option(x));
-    $(id).replaceChildren(...(list.length ? list : [new Option("Choose…", "")]), custom());
-  };
-  const askCustom = (id, oneWord) => {
-    const select = $(id);
-    if (select.value !== "custom") return;
-    let text = (prompt(`Type the new ${id} name`) || "").trim().replace(/\//g, "-");
-    if (oneWord) text = text.replace(/\s+/g, "-"); // course and year must be one word
-    if (text) select.add(new Option(text), select.options.length - 1);
-    select.value = text || select.options[0].value;
-  };
-  const fillCourse = () => {
-    const course = $("course").value;
-    const [branches, years] = COURSES[course] || [[], ["FY", "SY", "TY", "Final"]];
-    const mine = used.filter(u => u.course === course);
-    fill("branch", [...branches, ...mine.map(u => u.branch)]);
-    fill("year", [...years, ...mine.map(u => u.year)]);
-  };
-  used.forEach(u => {
-    if (![...$("course").options].some(o => o.value === u.course)) $("course").add(new Option(u.course));
-  });
-  $("course").add(custom());
-  $("course").onchange = () => { askCustom("course", true); fillCourse(); };
-  $("branch").onchange = () => askCustom("branch");
-  $("year").onchange = () => askCustom("year", true);
-  // Batches belong to the assigned classroom only; there are no shared B1/B2/B3 defaults.
-  const batches = [...new Set(classList.flatMap(c => Array.isArray(c.batches) ? c.batches : []))].sort((a, b) => a.localeCompare(b));
+  const assigned = classList.find(c => room(c) === staff.classRoom);
   const batchPicker = $("batch");
+  const addButton = $("add").querySelector('button[type="submit"], button:not([type])');
+
+  // Class Teacher student form: classroom is fixed by the account, so only
+  // the batch, roll number and student name are shown/collected.
+  const batches = assigned && Array.isArray(assigned.batches)
+    ? [...new Set(assigned.batches.map(b => String(b).trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+    : [];
   batchPicker.replaceChildren(
-    new Option(batches.length ? "Choose batch…" : "No batch configured", ""),
+    new Option(batches.length ? "Choose batch…" : "No batches configured", ""),
     ...batches.map(b => new Option(b, b))
   );
-  batchPicker.required = batches.length > 0;
-  fillCourse();
-
-  // The class teacher's assigned classroom is preselected and locked.
-  const assigned = classList.find(c => room(c) === staff.classRoom);
-  if (assigned) {
-    const [assignedCourse, ...assignedRest] = assigned.className.split(" ");
-    const assignedYear = assignedRest.pop();
-    const assignedBranch = assignedRest.join(" ");
-    if (![...$("course").options].some(o => o.value === assignedCourse)) $("course").add(new Option(assignedCourse, assignedCourse));
-    $("course").value = assignedCourse;
-    fillCourse();
-    if (![...$("branch").options].some(o => o.value === assignedBranch)) $("branch").add(new Option(assignedBranch, assignedBranch));
-    if (![...$("year").options].some(o => o.value === assignedYear)) $("year").add(new Option(assignedYear, assignedYear));
-    $("branch").value = assignedBranch;
-    $("year").value = assignedYear;
-    $("division").value = assigned.division;
-    ["course", "branch", "year", "division"].forEach(id => { $(id).disabled = true; });
-    $("classFields").hidden = true;
-    $("added").textContent = batches.length
-      ? `Students will be added to ${room(assigned)}. Choose the batch, then enter the student's roll number and name.`
-      : `Students will be added to ${room(assigned)}. No batches are configured yet; ask the Admin to set them if students need batch assignments.`;
+  batchPicker.required = true;
+  batchPicker.disabled = !batches.length;
+  if (!assigned) {
+    $("added").textContent = "Your assigned classroom could not be found. Ask the Admin to check your account.";
+    addButton.disabled = true;
+  } else if (!batches.length) {
+    $("added").textContent = `Your classroom is ${room(assigned)}, but the Admin has not configured its batches yet.`;
+    addButton.disabled = true;
+  } else {
+    $("added").textContent = `Adding students to ${room(assigned)}. Choose a batch, then enter the roll number and name.`;
+    addButton.disabled = false;
   }
 
-  // Put a classroom into the form above.
-  const openAdd = () => [...document.querySelectorAll("nav button")].find(b => b.textContent === "Add").click();
+  const openAdd = () => [...document.querySelectorAll("nav button")].find(b => b.textContent === "Add")?.click();
   const pick = c => {
     openAdd();
-    const [course, ...rest] = c.className.split(" ");
-    const year = rest.pop();
-    $("course").value = course;
-    $("course").onchange();
-    $("branch").value = rest.join(" ");
-    $("year").value = year;
-    $("division").value = c.division;
+    batchPicker.value = "";
     $("newRoll").focus();
-    $("added").textContent = `Adding to ${room(c)}.`;
+    $("added").textContent = `Adding to ${room(c)}. Choose the student's batch.`;
   };
 
   const draw = async () => {
@@ -245,14 +197,14 @@ function manage(staff) {
       return b;
     }));
     if (!chosen) return;
-    const old = classList.find(c => room(c) === chosen);
+    const current = classList.find(c => room(c) === chosen);
+    if (!current) return;
     const tools = el("div", "", "row");
     const addHere = el("button", "Add student here");
-    addHere.onclick = () => pick(old);
-    // Classroom creation, renaming and deletion belong to Admin only.
+    addHere.onclick = () => pick(current);
     tools.append(addHere);
     $("chips").append(tools);
-    const list = await inRoom(classList.find(c => room(c) === chosen));
+    const list = await inRoom(current);
     $("roster").replaceChildren(...list.map(s => {
       const card = el("article", "", "id"), del = el("button", "Remove");
       del.onclick = async () => {
@@ -262,15 +214,14 @@ function manage(staff) {
       };
       const set = el("select", "");
       set.setAttribute("aria-label", `Batch of ${s.name}`);
-      const choices = [...batches];
-      if (s.batch && !choices.includes(s.batch)) choices.unshift(s.batch); // preserve legacy labels until Admin updates them
-      set.append(new Option("No batch", ""), ...choices.map(b => new Option(b)));
-      set.value = s.batch || "";
+      set.append(new Option("Choose batch…", ""), ...batches.map(b => new Option(b, b)));
+      set.value = batches.includes(s.batch) ? s.batch : "";
       set.onchange = async () => {
+        if (!batches.includes(set.value)) return;
         await setDoc(doc(db, "students", String(s.sid || s.roll)), { batch: set.value }, { merge: true });
         location.reload();
       };
-      const face = el("i", s.photo ? "" : s.name[0].toUpperCase());
+      const face = el("i", s.photo ? "" : (s.name || "?")[0].toUpperCase());
       if (s.photo) face.style.background = `url("${encodeURI(s.photo)}") center / cover`;
       card.append(face, el("b", s.name), el("span", `Roll ${s.roll}`), set, del);
       return card;
@@ -280,25 +231,34 @@ function manage(staff) {
 
   $("add").onsubmit = async e => {
     e.preventDefault();
-    const roll = Number($("newRoll").value);
-    const assigned = classList.find(c => room(c) === staff.classRoom);
     if (!assigned) { $("added").textContent = "Your assigned classroom could not be found. Ask the Admin."; return; }
-    const picked = { className: assigned.className, division: assigned.division };
-    if ((await inRoom(picked)).some(x => Number(x.roll) === roll)) { $("added").textContent = "That roll number is already in this classroom."; return; }
+    if (!batches.length) { $("added").textContent = "No batches are configured for your classroom. Ask the Admin to add batches first."; return; }
+    const roll = Number($("newRoll").value);
+    const name = $("newName").value.trim();
+    const selectedBatch = batchPicker.value;
+    if (!Number.isInteger(roll) || roll < 1) { $("added").textContent = "Enter a valid roll number."; return; }
+    if (!name) { $("added").textContent = "Enter the student's name."; return; }
+    if (!batches.includes(selectedBatch)) { $("added").textContent = "Choose a batch configured for your classroom."; return; }
+    if ((await inRoom(assigned)).some(x => Number(x.roll) === roll)) {
+      $("added").textContent = "That roll number is already in this classroom.";
+      return;
+    }
     const sid = `${Date.now().toString(36)}-${roll}`;
-    const className = assigned.className;
-    const division = assigned.division;
-    const selectedBatch = $("batch").value;
-    if (batches.length && !batches.includes(selectedBatch)) { $("added").textContent = "Choose one of the batches configured for your classroom."; return; }
     try {
-      await setDoc(doc(db, "students", sid), { sid, roll, name: $("newName").value.trim(), className, division, batch: selectedBatch });
+      await setDoc(doc(db, "students", sid), {
+        sid,
+        roll,
+        name,
+        className: assigned.className,
+        division: assigned.division,
+        batch: selectedBatch
+      });
       location.reload();
     } catch (err) {
       $("added").textContent = err.message;
     }
   };
 }
-
 async function family(me) {
   me.sid = me.sid || String(me.roll);
   await load("students");
