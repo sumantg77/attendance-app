@@ -13,6 +13,12 @@
       <div id="donut"><b>–</b></div>
       <div class="row stats" id="stats"></div>
       <ul id="requests"></ul>
+      <details><summary>Download monthly report</summary>
+        <label>Classroom<select id="rRoom"></select></label>
+        <label>Month<input id="rMonth" type="month"></label>
+        <div class="row"><button type="button" id="rGet">Download for Excel</button></div>
+        <p id="rNote" aria-live="polite"></p>
+      </details>
     </section>
     <section data-tab="Attend">
       <label>Class<select id="attendRoom"></select></label>

@@ -1,4 +1,5 @@
 import { auth, db, beep, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, where, deleteField, deleteDoc, getDocs, writeBatch, onAuthStateChanged, signOut } from "./firebase.js";
+import { monthlyReport } from "./report.js";
 import { quickFill } from "./quickfill.js";
 import { teacherTimetable, familyTimetable } from "./timetable.js";
 const role = document.body.dataset.role;
@@ -55,6 +56,7 @@ onAuthStateChanged(auth, async user => {
     manage();
     teacherTimetable(classList);
     quickFill(classList);
+    monthlyReport(classList);
     if (students.length) {
       await load("profile");
       students.sort((a, b) => Number(a.roll) - Number(b.roll)); // local edits must not change the order
