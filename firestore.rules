@@ -4,6 +4,9 @@ service cloud.firestore {
     function staff() {
       return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    function staffRecord() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
     function inLecture(id) {
       let slot = get(/databases/$(database)/documents/slots/$(id)).data;
       let now = request.time + duration.value(330, 'm'); // India time
@@ -14,10 +17,26 @@ service cloud.firestore {
         && request.resource.data.d == now.day();
     }
     function isAdmin() {
-      return staff() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin';
+      return staff() && staffRecord().role == 'admin';
     }
     function teacher() {
-      return staff() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role != 'subject';
+      return staff() && staffRecord().role != 'subject';
+    }
+    function classTeacher() {
+      return staff() && staffRecord().role in ['teacher', 'both']
+        && staffRecord().classRoom is string
+        && staffRecord().className is string
+        && staffRecord().division is string;
+    }
+    function subjectTeacher() {
+      return staff() && staffRecord().role in ['subject', 'both'];
+    }
+    function assignedRoom() {
+      return staffRecord().classRoom;
+    }
+    function studentInAssignedRoom(data) {
+      return data.className == staffRecord().className
+        && data.division == staffRecord().division;
     }
     function mySid() {
       return 'sid' in me() ? me().sid : string(me().roll);
@@ -38,15 +57,17 @@ service cloud.firestore {
       allow update, delete: if teacher();
     }
     match /students/{roll} {
-      allow write: if teacher();
-      // A student may change only their own photo.
-      allow update: if request.auth != null && me().status == 'approved' && me().role == 'student'
-        && mySid() == roll
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo'])
-        && request.resource.data.photo.matches('data:image/jpeg;base64,.*')
-        && request.resource.data.photo.size() < 100000;
-      allow read: if teacher() || (request.auth != null
-        && me().status == 'approved' && mySid() == roll);
+      allow create: if isAdmin() || (classTeacher() && studentInAssignedRoom(request.resource.data));
+      allow update: if isAdmin() || (classTeacher()
+        && studentInAssignedRoom(resource.data)
+        && studentInAssignedRoom(request.resource.data));
+      allow delete: if isAdmin() || (classTeacher() && studentInAssignedRoom(resource.data));
+      // Subject teachers (including "both" users in subject mode) keep their existing read access.
+      // Class teachers can read only documents in their assigned classroom.
+      allow read: if isAdmin() || subjectTeacher()
+        || (classTeacher() && studentInAssignedRoom(resource.data))
+        || (request.auth != null && me().status == 'approved'
+          && me().role == 'student' && mySid() == roll);
     }
     function myStudent() {
       return get(/databases/$(database)/documents/students/$(mySid())).data;
@@ -58,13 +79,14 @@ service cloud.firestore {
           || (myStudent().division == '' && room == myStudent().className)));
     }
     match /classrooms/{room} {
-      allow read, write: if teacher();
+      allow read: if isAdmin() || (classTeacher() && room == assignedRoom());
+      allow create, delete: if isAdmin();
+      // Class teachers may update only the batch list needed by student management.
+      allow update: if isAdmin() || (classTeacher() && room == assignedRoom()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['batches']));
     }
     match /slots/{id} {
       allow write: if teacher();
-      allow read: if staff();
-    }
-    match /students/{roll} {
       allow read: if staff();
     }
     match /notices/{id} {

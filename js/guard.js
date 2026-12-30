@@ -19,18 +19,20 @@ onAuthStateChanged(auth, async user => {
     if (staff.role === "subject") return location.replace("subject.html");
     document.body.hidden = false;
     await load("students");
-    // Read the list of classrooms, then only the students of one classroom.
-    classList = (await getDocs(collection(db, "classrooms"))).docs.map(d => d.data());
-    if (!classList.length) { // first run: build it from students added earlier
-      const found = {};
-      (await getDocs(collection(db, "students"))).docs.forEach(d => {
-        const { className, division } = d.data();
-        found[roomOf({ className, division })] = { className, division };
-      });
-      for (const [id, c] of Object.entries(found)) await setDoc(doc(db, "classrooms", id), c);
-      classList = Object.values(found);
+    // Class teachers (including the "both" role) load only their assigned classroom.
+    // Firestore rules enforce the same boundary; this is not just a UI filter.
+    if (!staff.classRoom) {
+      document.body.hidden = false;
+      document.getElementById("count").textContent = "No classroom is assigned to your account. Ask the Admin to assign one.";
+      return;
     }
-    if (staff.classRoom) classList = classList.filter(c => roomOf(c) === staff.classRoom);
+    const assignedClassroom = await getDoc(doc(db, "classrooms", staff.classRoom));
+    if (!assignedClassroom.exists()) {
+      document.body.hidden = false;
+      document.getElementById("count").textContent = "Your assigned classroom was not found. Ask the Admin to check your classroom assignment.";
+      return;
+    }
+    classList = [assignedClassroom.data()];
     if (staff.role === "both") document.querySelector("header").insertAdjacentHTML("afterend", '<p><a href="subject.html">Take my lecture attendance</a></p>');
     classList.sort((a, b) => roomOf(a).localeCompare(roomOf(b)));
     const picker = document.getElementById("attendRoom");
@@ -53,7 +55,7 @@ onAuthStateChanged(auth, async user => {
     const [activeRoom, activeBatch] = picker.value.split(" · ");
     const active = classList.find(c => roomOf(c) === activeRoom);
     if (active) students.push(...(await inRoom(active)).filter(s => !activeBatch || s.batch === activeBatch));
-    manage();
+    manage(staff);
     teacherTimetable(classList);
     quickFill(classList);
     monthlyReport(classList);
@@ -148,7 +150,7 @@ function load(name) {
   });
 }
 
-function manage() {
+function manage(staff) {
   const $ = id => document.getElementById(id);
   const el = (tag, text, cls = "") => Object.assign(document.createElement(tag), { textContent: text, className: cls });
   const room = s => `${s.className} ${s.division}`.trim();
@@ -195,10 +197,27 @@ function manage() {
   $("batch").onchange = () => askCustom("batch");
   // Remember which batches a classroom has, for the Attend list.
   const noteBatch = (c, batch) => setDoc(doc(db, "classrooms", room(c)), {
-    className: c.className, division: c.division,
     batches: [...new Set([...(classList.find(x => room(x) === room(c))?.batches || []), batch])].filter(Boolean).sort()
-  });
+  }, { merge: true });
   fillCourse();
+
+  // The class teacher's assigned classroom is preselected and locked.
+  const assigned = classList.find(c => room(c) === staff.classRoom);
+  if (assigned) {
+    const [assignedCourse, ...assignedRest] = assigned.className.split(" ");
+    const assignedYear = assignedRest.pop();
+    const assignedBranch = assignedRest.join(" ");
+    if (![...$("course").options].some(o => o.value === assignedCourse)) $("course").add(new Option(assignedCourse, assignedCourse));
+    $("course").value = assignedCourse;
+    fillCourse();
+    if (![...$("branch").options].some(o => o.value === assignedBranch)) $("branch").add(new Option(assignedBranch, assignedBranch));
+    if (![...$("year").options].some(o => o.value === assignedYear)) $("year").add(new Option(assignedYear, assignedYear));
+    $("branch").value = assignedBranch;
+    $("year").value = assignedYear;
+    $("division").value = assigned.division;
+    ["course", "branch", "year", "division"].forEach(id => { $(id).disabled = true; });
+    $("added").textContent = `Students will be added to your assigned classroom: ${room(assigned)}.`;
+  }
 
   // Put a classroom into the form above.
   const openAdd = () => [...document.querySelectorAll("nav button")].find(b => b.textContent === "Add").click();
@@ -263,17 +282,10 @@ function manage() {
     if (!chosen) return;
     const old = classList.find(c => room(c) === chosen);
     const tools = el("div", "", "row");
-    const addHere = el("button", "Add student here"), move = el("button", "Edit class"), drop = el("button", "Delete class");
+    const addHere = el("button", "Add student here");
     addHere.onclick = () => pick(old);
-    const name = chosen;
-    move.onclick = () => {
-      pick(old);
-      $("added").textContent = `Editing ${name}. Change the class boxes, then tap "Save class changes".`;
-      $("saveClass").hidden = false;
-      $("saveClass").onclick = () => change(old, name);
-    };
-    drop.onclick = () => remove(old, chosen);
-    tools.append(addHere, move, drop);
+    // Classroom creation, renaming and deletion belong to Admin only.
+    tools.append(addHere);
     $("chips").append(tools);
     const list = await inRoom(classList.find(c => room(c) === chosen));
     $("roster").replaceChildren(...list.map(s => {

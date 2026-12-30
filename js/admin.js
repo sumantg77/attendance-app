@@ -77,9 +77,17 @@ onAuthStateChanged(auth, async user => {
   };
   $("teacher").onsubmit = async e => {
     e.preventDefault();
+    const selectedRoomId = $("tClass").value;
+    const selectedClass = classes.docs.find(c => c.id === selectedRoomId);
+    const selectedClassData = selectedClass?.data() || {};
+    // Fall back to the classroom document ID for classrooms created moments ago on this page.
+    const lastSpace = selectedRoomId.lastIndexOf(" ");
     const data = { name: $("tName").value.trim(), subject: $("tSubject").value.trim(), role: $("tRole").value,
-      classRoom: $("tRole").value === "subject" ? "" : $("tClass").value };
-    if (data.role !== "subject" && !data.classRoom) return fail({ message: "Choose the class for this class teacher." });
+      classRoom: $("tRole").value === "subject" ? "" : selectedRoomId,
+      className: $("tRole").value === "subject" ? "" : (selectedClassData.className || (lastSpace > 0 ? selectedRoomId.slice(0, lastSpace) : "")),
+      division: $("tRole").value === "subject" ? "" : (selectedClassData.division || (lastSpace > 0 ? selectedRoomId.slice(lastSpace + 1) : "")) };
+    if (data.role !== "subject" && (!data.classRoom || !data.className || !data.division))
+      return fail({ message: "Choose a valid classroom for this class teacher." });
     $("tSave").disabled = true;
     try {
       if (editing) await setDoc(doc(db, "admins", editing), data, { merge: true });
