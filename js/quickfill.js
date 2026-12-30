@@ -2,7 +2,7 @@ import { db, doc, getDoc, getDocs, collection, query, where, writeBatch } from "
 const $ = id => document.getElementById(id);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const TIMES = [["09:30","10:30"],["10:30","11:30"],["12:10","13:10"],["13:10","14:10"],["14:15","15:15"],["15:15","16:15"],["16:15","17:05"]];
-// The MK FY B sheet: one line per day, one cell per time row, commas separate B1, B2, B3.
+// The MK FY B sheet: one line per day, one cell per time row; comma-separated subjects map to this classroom's configured batch order.
 const SHEET = [
   "EGM,EDG,EDG|EGM,EDG,EDG|EGM|AMS|MPR,PCO,MPR|MPR,PCO,MPR|EDG",
   "CHEM|MPR|PHY|EDG|EDG,MPR,EGM|EDG,MPR,EGM|EGM",
@@ -43,11 +43,15 @@ export async function quickFill(classList) {
     }));
   };
   const load = async () => {
-    const saved = (await getDoc(doc(db, "timetables", $("qRoom").value))).data()?.entries || [];
+    const selectedRoom = $("qRoom").value;
+    const selectedClass = classList.find(c => roomOf(c) === selectedRoom);
+    const batches = Array.isArray(selectedClass?.batches) ? selectedClass.batches : [];
+    const saved = (await getDoc(doc(db, "timetables", selectedRoom))).data()?.entries || [];
     week = DAYS.map(day => TIMES.map(([from, to]) => {
       const here = saved.filter(e => e.day === day && e.time <= from && to <= (e.end || ""));
       const whole = here.find(e => !e.batch);
-      return whole ? whole.subject : here.length ? ["B1", "B2", "B3"].map(b => here.find(e => e.batch === b)?.subject || "-").join(",") : "";
+      return whole ? whole.subject : here.length && batches.length
+        ? batches.map(b => here.find(e => e.batch === b)?.subject || "-").join(",") : "";
     }));
     drawDay(); drawTeachers();
   };
@@ -61,6 +65,7 @@ export async function quickFill(classList) {
     if ($("qSave").textContent !== "Tap again to replace") { $("qSave").textContent = "Tap again to replace"; return; }
     $("qSave").textContent = "Save whole week";
     const entries = [];
+    let batchConfigError = "";
     week.forEach((row, d) => {
       for (let i = 0; i < row.length; i++) {
         const text = row[i].trim();
@@ -69,11 +74,16 @@ export async function quickFill(classList) {
         // The same text in back-to-back rows is one longer period.
         while (row[i + 1]?.trim() === text && TIMES[i + 1][0] === TIMES[i][1]) i++;
         const parts = text.split(",").map(s => s.trim());
+        if (parts.length > 1 && parts.some((subject, n) => subject && subject !== "-" && !c.batches?.[n])) {
+          batchConfigError = `Not saved. Configure at least ${parts.length} batches for ${room} before entering a practical with ${parts.length} subjects.`;
+          return;
+        }
         parts.forEach((subject, n) => {
-          if (subject && subject !== "-") entries.push({ day: DAYS[d], time, end: TIMES[i][1], subject, batch: parts.length > 1 ? `B${n + 1}` : "" });
+          if (subject && subject !== "-") entries.push({ day: DAYS[d], time, end: TIMES[i][1], subject, batch: parts.length > 1 ? c.batches[n] : "" });
         });
       }
     });
+    if (batchConfigError) { $("qNote").textContent = batchConfigError; return; }
     try {
       const all = (await getDocs(collection(db, "slots"))).docs;
       const batch = writeBatch(db), clashes = [];

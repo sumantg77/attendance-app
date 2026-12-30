@@ -38,6 +38,11 @@ service cloud.firestore {
       return data.className == staffRecord().className
         && data.division == staffRecord().division;
     }
+    function batchInAssignedRoom(data) {
+      let roomData = get(/databases/$(database)/documents/classrooms/$(assignedRoom())).data;
+      return !('batch' in data) || data.batch == ''
+        || ('batches' in roomData && data.batch is string && data.batch in roomData.batches);
+    }
     function mySid() {
       return 'sid' in me() ? me().sid : string(me().roll);
     }
@@ -57,10 +62,13 @@ service cloud.firestore {
       allow update, delete: if teacher();
     }
     match /students/{roll} {
-      allow create: if isAdmin() || (classTeacher() && studentInAssignedRoom(request.resource.data));
+      allow create: if isAdmin() || (classTeacher()
+        && studentInAssignedRoom(request.resource.data)
+        && batchInAssignedRoom(request.resource.data));
       allow update: if isAdmin() || (classTeacher()
         && studentInAssignedRoom(resource.data)
-        && studentInAssignedRoom(request.resource.data));
+        && studentInAssignedRoom(request.resource.data)
+        && batchInAssignedRoom(request.resource.data));
       allow delete: if isAdmin() || (classTeacher() && studentInAssignedRoom(resource.data));
       // Subject teachers (including "both" users in subject mode) keep their existing read access.
       // Class teachers can read only documents in their assigned classroom.
@@ -80,10 +88,8 @@ service cloud.firestore {
     }
     match /classrooms/{room} {
       allow read: if isAdmin() || (classTeacher() && room == assignedRoom());
-      allow create, delete: if isAdmin();
-      // Class teachers may update only the batch list needed by student management.
-      allow update: if isAdmin() || (classTeacher() && room == assignedRoom()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['batches']));
+      // Admin owns classroom setup and the batch list for each classroom.
+      allow create, update, delete: if isAdmin();
     }
     match /slots/{id} {
       allow write: if teacher();

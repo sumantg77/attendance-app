@@ -95,7 +95,7 @@ export function teacherTimetable(students) {
   // One subject box for each batch of the chosen classroom.
   const boxes = () => {
     const c = students.find(x => room(x) === $("ttRoom").value);
-    const batches = c?.batches?.length ? c.batches : ["B1", "B2", "B3"];
+    const batches = Array.isArray(c?.batches) ? c.batches : [];
     $("ttBatches").replaceChildren(...batches.map(b => {
       const l = Object.assign(document.createElement("label"), { textContent: `${b} practical` });
       l.append(Object.assign(document.createElement("input"), { name: b }));

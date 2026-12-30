@@ -10,7 +10,17 @@
       <label>Branch<input id="cBranch" placeholder="AIML" required></label>
       <label>Year<input id="cYear" value="FY" required></label>
       <label>Division<input id="cDivision" value="A" required></label>
+      <label>Batches (comma-separated, optional)<input id="cBatches" placeholder="B1, B2, B3"></label>
       <div class="row"><button>Create classroom</button></div>
+    </form>
+  </details>
+  <details>
+    <summary>Manage classroom batches</summary>
+    <form id="batchForm">
+      <label>Classroom<select id="batchRoom" required></select></label>
+      <label>Batches for this classroom (comma-separated)<input id="roomBatches" placeholder="Example: B1, B2, B3"></label>
+      <div class="row"><button type="submit">Save batches</button></div>
+      <p id="batchNote" aria-live="polite"></p>
     </form>
   </details>
   <h2 id="title">New teacher</h2>

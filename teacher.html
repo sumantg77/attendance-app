@@ -35,7 +35,7 @@
         <label>Classroom<select id="qRoom"></select></label>
         <div class="row"><button type="button" id="qSheet">Fill from MK FY B sheet</button></div>
         <label>Day<select id="qDay"></select></label>
-        <p>Lecture: type EGM. Practical: B1,B2,B3 such as EGM,EDG,EDG. For two hours, type the same in both rows.</p>
+        <p>Lecture: type one subject. Practical: enter subjects in the order of this classroom's configured batches, separated by commas. For two hours, type the same in both rows.</p>
         <div id="qGrid"></div>
         <details><summary>Teacher for each subject</summary><div id="qTeachers"></div></details>
         <div class="row"><button type="button" id="qSave">Save whole week</button></div>
@@ -58,15 +58,16 @@
     <section data-tab="Add">
       <h2>Add student</h2>
       <form id="add">
-        <label>Course<select id="course"><option value="BTech">Degree (B.Tech)</option><option value="Diploma">Diploma</option></select></label>
-        <label>Branch<select id="branch"></select></label>
-        <label>Year<select id="year"></select></label>
-        <label>Division<input id="division" value="A" required maxlength="10"></label>
+        <div id="classFields">
+          <label>Course<select id="course"><option value="BTech">Degree (B.Tech)</option><option value="Diploma">Diploma</option></select></label>
+          <label>Branch<select id="branch"></select></label>
+          <label>Year<select id="year"></select></label>
+          <label>Division<input id="division" value="A" required maxlength="10"></label>
+        </div>
         <label>Batch<select id="batch"></select></label>
         <label>Roll number<input id="newRoll" type="number" min="1" required></label>
         <label>Name<input id="newName" required></label>
         <div class="row"><button>Add</button></div>
-        <div class="row"><button type="button" id="saveClass" hidden>Save class changes</button></div>
         <p id="added" aria-live="polite"></p>
       </form>
     </section>

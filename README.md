@@ -9,9 +9,10 @@
 
 ## Classroom-scoped Class Teacher student management update
 
-- Class Teachers and users with the `both` role load only their assigned classroom in the class dashboard. The Add Student classroom fields are preselected and locked.
-- Class Teachers can create, update and delete student records only in their assigned classroom. Classroom creation, renaming and deletion remain Admin-only.
-- Class Teachers can update only the assigned classroom's `batches` field, which the existing student workflow needs.
+- Class Teachers and users with the `both` role load only their assigned classroom in the class dashboard. In Add Student, course, branch, year and division are hidden; the teacher enters only the student's batch (when configured), roll number and name.
+- Class Teachers can create, update and delete student records only in their assigned classroom. Classroom creation and batch setup are Admin-only.
+- Each classroom document has its own `batches` array. Admins set it when creating a classroom or later under **Manage classroom batches**. Teachers see only the batches configured for their assigned classroom; there are no shared B1/B2/B3 defaults.
+- Timetable practical fields and Quick Fill use the selected classroom's own batch list.
 - Subject Teachers and users with the `both` role retain the existing subject-attendance student-read access. Attendance rules and the subject attendance UI are otherwise unchanged.
 - The Admin teacher form now saves `className` and `division` alongside `classRoom` so Firestore can securely authorize classroom-specific student queries.
 
@@ -24,3 +25,13 @@ Before deploying the new Firestore rules, an Admin must open each existing Class
 1. Test the website files using a separate Firebase test project first. The existing `js/firebase.js` still points to the configured Firebase project; changing only the website folder does not create a test database.
 2. Test teacher access and student changes with test accounts and test student records.
 3. Deploy the new `firestore.rules` only after the tests pass. Do not publish rules to production without testing.
+
+
+### Classroom-specific batch setup
+
+1. In Admin, enter batch names separated by commas when creating a classroom, or open **Manage classroom batches** to edit an existing classroom. The order is used by practical timetable entry and Quick Fill.
+2. Assign the Class Teacher to that classroom.
+3. The Class Teacher's Add Student form shows only Batch, Roll number and Name. Course, branch, year and division are taken from the teacher's assigned classroom.
+4. If no batches are configured for a classroom, the Batch field shows that no batch is configured and remains optional. Configure batches in Admin before using batch-wise practical attendance.
+
+Changing batch names after timetables or student records have been created may require updating those records to use the new names.

@@ -50,7 +50,35 @@ onAuthStateChanged(auth, async user => {
   }, fail);
 
   const classes = await getDocs(collection(db, "classrooms"));
+  const classroomData = new Map(classes.docs.map(c => [c.id, c.data()]));
   $("tClass").replaceChildren(new Option("None", ""), ...classes.docs.map(c => new Option(c.id)));
+  $("batchRoom").replaceChildren(new Option("Choose classroom…", ""), ...classes.docs.map(c => new Option(c.id)));
+  const cleanBatches = value => {
+    const result = [], seen = new Set();
+    value.split(/[,;\n]/).map(x => x.trim()).filter(Boolean).forEach(x => {
+      const key = x.toLocaleLowerCase();
+      if (!seen.has(key)) { seen.add(key); result.push(x); }
+    });
+    return result;
+  };
+  const showRoomBatches = () => {
+    const id = $("batchRoom").value;
+    $("roomBatches").value = (classroomData.get(id)?.batches || []).join(", ");
+    $("batchNote").textContent = "";
+  };
+  $("batchRoom").onchange = showRoomBatches;
+  $("batchForm").onsubmit = async e => {
+    e.preventDefault();
+    const id = $("batchRoom").value;
+    if (!id || !classroomData.has(id)) return $("batchNote").textContent = "Choose a classroom first.";
+    const batches = cleanBatches($("roomBatches").value);
+    if (batches.some(b => b.length > 30)) return $("batchNote").textContent = "Each batch name must be 30 characters or fewer.";
+    try {
+      await updateDoc(doc(db, "classrooms", id), { batches });
+      classroomData.set(id, { ...classroomData.get(id), batches });
+      $("batchNote").textContent = batches.length ? `Saved ${batches.length} batches for ${id}.` : `Batch list cleared for ${id}.`;
+    } catch (err) { $("batchNote").textContent = err.message; }
+  };
 
   $("room").onsubmit = async e => {
     e.preventDefault();
@@ -59,8 +87,14 @@ onAuthStateChanged(auth, async user => {
     const id = `${className} ${division}`;
     try {
       if ((await getDoc(doc(db, "classrooms", id))).exists()) return fail({ message: `${id} already exists.` });
-      await setDoc(doc(db, "classrooms", id), { className, division, batches: [] });
+      const batches = cleanBatches($("cBatches").value);
+      if (batches.some(b => b.length > 30)) return fail({ message: "Each batch name must be 30 characters or fewer." });
+      await setDoc(doc(db, "classrooms", id), { className, division, batches });
+      classroomData.set(id, { className, division, batches });
       $("tClass").add(new Option(id));
+      $("batchRoom").add(new Option(id));
+      $("batchRoom").value = id;
+      showRoomBatches();
       $("said").textContent = `${id} created. Now assign its class teacher.`;
       $("room").reset();
     } catch (err) { fail(err); }
@@ -78,8 +112,7 @@ onAuthStateChanged(auth, async user => {
   $("teacher").onsubmit = async e => {
     e.preventDefault();
     const selectedRoomId = $("tClass").value;
-    const selectedClass = classes.docs.find(c => c.id === selectedRoomId);
-    const selectedClassData = selectedClass?.data() || {};
+    const selectedClassData = classroomData.get(selectedRoomId) || {};
     // Fall back to the classroom document ID for classrooms created moments ago on this page.
     const lastSpace = selectedRoomId.lastIndexOf(" ");
     const data = { name: $("tName").value.trim(), subject: $("tSubject").value.trim(), role: $("tRole").value,

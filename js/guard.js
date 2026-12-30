@@ -192,13 +192,14 @@ function manage(staff) {
   $("course").onchange = () => { askCustom("course", true); fillCourse(); };
   $("branch").onchange = () => askCustom("branch");
   $("year").onchange = () => askCustom("year", true);
-  const batches = [...new Set(["B1", "B2", "B3", ...classList.flatMap(c => c.batches || [])])];
-  fill("batch", batches);
-  $("batch").onchange = () => askCustom("batch");
-  // Remember which batches a classroom has, for the Attend list.
-  const noteBatch = (c, batch) => setDoc(doc(db, "classrooms", room(c)), {
-    batches: [...new Set([...(classList.find(x => room(x) === room(c))?.batches || []), batch])].filter(Boolean).sort()
-  }, { merge: true });
+  // Batches belong to the assigned classroom only; there are no shared B1/B2/B3 defaults.
+  const batches = [...new Set(classList.flatMap(c => Array.isArray(c.batches) ? c.batches : []))].sort((a, b) => a.localeCompare(b));
+  const batchPicker = $("batch");
+  batchPicker.replaceChildren(
+    new Option(batches.length ? "Choose batch…" : "No batch configured", ""),
+    ...batches.map(b => new Option(b, b))
+  );
+  batchPicker.required = batches.length > 0;
   fillCourse();
 
   // The class teacher's assigned classroom is preselected and locked.
@@ -216,14 +217,16 @@ function manage(staff) {
     $("year").value = assignedYear;
     $("division").value = assigned.division;
     ["course", "branch", "year", "division"].forEach(id => { $(id).disabled = true; });
-    $("added").textContent = `Students will be added to your assigned classroom: ${room(assigned)}.`;
+    $("classFields").hidden = true;
+    $("added").textContent = batches.length
+      ? `Students will be added to ${room(assigned)}. Choose the batch, then enter the student's roll number and name.`
+      : `Students will be added to ${room(assigned)}. No batches are configured yet; ask the Admin to set them if students need batch assignments.`;
   }
 
   // Put a classroom into the form above.
   const openAdd = () => [...document.querySelectorAll("nav button")].find(b => b.textContent === "Add").click();
   const pick = c => {
     openAdd();
-    $("saveClass").hidden = true;
     const [course, ...rest] = c.className.split(" ");
     const year = rest.pop();
     $("course").value = course;
@@ -233,44 +236,6 @@ function manage(staff) {
     $("division").value = c.division;
     $("newRoll").focus();
     $("added").textContent = `Adding to ${room(c)}.`;
-  };
-
-  // Move the class, its students and its timetable to the details in the form.
-  const change = async (old, name) => {
-    const next = {
-      className: `${$("course").value} ${$("branch").value} ${$("year").value}`,
-      division: $("division").value.trim().toUpperCase()
-    };
-    if (!$("branch").value || !$("year").value) { alert("Choose a branch and year first."); return; }
-    const to = room(next);
-    if (to === name) { $("added").textContent = "Change the class boxes first."; return; }
-    if (rooms.includes(to)) { alert(`${to} already exists.`); return; }
-    if (!next.division || !confirm(`Change "${name}" to "${to}"?`)) return;
-    try {
-      const batch = writeBatch(db);
-      (await inRoom(old)).forEach(s => batch.update(doc(db, "students", String(s.sid || s.roll)), next));
-      const table = await getDoc(doc(db, "timetables", name));
-      if (table.exists()) batch.set(doc(db, "timetables", to), table.data());
-      batch.delete(doc(db, "timetables", name));
-      batch.set(doc(db, "classrooms", to), { ...next, batches: old.batches || [] });
-      batch.delete(doc(db, "classrooms", name));
-      await batch.commit();
-      sessionStorage.setItem("room", to);
-      location.reload();
-    } catch (err) { alert(err.message); }
-  };
-
-  const remove = async (old, name) => {
-    try {
-      const list = await inRoom(old);
-      if (!confirm(`Delete "${name}", its ${list.length} students and its timetable?`)) return;
-      const batch = writeBatch(db);
-      list.forEach(s => batch.delete(doc(db, "students", String(s.sid || s.roll))));
-      batch.delete(doc(db, "timetables", name));
-      batch.delete(doc(db, "classrooms", name));
-      await batch.commit();
-      location.reload();
-    } catch (err) { alert(err.message); }
   };
 
   const draw = async () => {
@@ -297,11 +262,12 @@ function manage(staff) {
       };
       const set = el("select", "");
       set.setAttribute("aria-label", `Batch of ${s.name}`);
-      set.append(new Option("No batch", ""), ...batches.map(b => new Option(b)));
+      const choices = [...batches];
+      if (s.batch && !choices.includes(s.batch)) choices.unshift(s.batch); // preserve legacy labels until Admin updates them
+      set.append(new Option("No batch", ""), ...choices.map(b => new Option(b)));
       set.value = s.batch || "";
       set.onchange = async () => {
         await setDoc(doc(db, "students", String(s.sid || s.roll)), { batch: set.value }, { merge: true });
-        await noteBatch(s, set.value);
         location.reload();
       };
       const face = el("i", s.photo ? "" : s.name[0].toUpperCase());
@@ -315,15 +281,17 @@ function manage(staff) {
   $("add").onsubmit = async e => {
     e.preventDefault();
     const roll = Number($("newRoll").value);
-    const picked = { className: `${$("course").value} ${$("branch").value} ${$("year").value}`, division: $("division").value.trim().toUpperCase() };
-    if ((await inRoom(picked)).some(x => x.roll === roll)) { $("added").textContent = "That roll number is already in this class."; return; }
+    const assigned = classList.find(c => room(c) === staff.classRoom);
+    if (!assigned) { $("added").textContent = "Your assigned classroom could not be found. Ask the Admin."; return; }
+    const picked = { className: assigned.className, division: assigned.division };
+    if ((await inRoom(picked)).some(x => Number(x.roll) === roll)) { $("added").textContent = "That roll number is already in this classroom."; return; }
     const sid = `${Date.now().toString(36)}-${roll}`;
-    if (!$("branch").value || !$("year").value) { $("added").textContent = "Choose a branch and year first."; return; }
-    const className = `${$("course").value} ${$("branch").value} ${$("year").value}`;
-    const division = $("division").value.trim().toUpperCase();
+    const className = assigned.className;
+    const division = assigned.division;
+    const selectedBatch = $("batch").value;
+    if (batches.length && !batches.includes(selectedBatch)) { $("added").textContent = "Choose one of the batches configured for your classroom."; return; }
     try {
-      await setDoc(doc(db, "students", sid), { sid, roll, name: $("newName").value.trim(), className, division, batch: $("batch").value });
-      await noteBatch({ className, division }, $("batch").value);
+      await setDoc(doc(db, "students", sid), { sid, roll, name: $("newName").value.trim(), className, division, batch: selectedBatch });
       location.reload();
     } catch (err) {
       $("added").textContent = err.message;
