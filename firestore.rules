@@ -19,6 +19,9 @@ service cloud.firestore {
     function teacher() {
       return staff() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role != 'subject';
     }
+    function mySid() {
+      return 'sid' in me() ? me().sid : string(me().roll);
+    }
     function me() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
@@ -38,15 +41,15 @@ service cloud.firestore {
       allow write: if teacher();
       // A student may change only their own photo.
       allow update: if request.auth != null && me().status == 'approved' && me().role == 'student'
-        && string(me().roll) == roll
+        && mySid() == roll
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo'])
         && request.resource.data.photo.matches('data:image/jpeg;base64,.*')
         && request.resource.data.photo.size() < 100000;
       allow read: if teacher() || (request.auth != null
-        && me().status == 'approved' && string(me().roll) == roll);
+        && me().status == 'approved' && mySid() == roll);
     }
     function myStudent() {
-      return get(/databases/$(database)/documents/students/$(string(me().roll))).data;
+      return get(/databases/$(database)/documents/students/$(mySid())).data;
     }
     match /timetables/{room} {
       allow write: if teacher();
@@ -70,14 +73,14 @@ service cloud.firestore {
       allow delete: if teacher();
     }
     match /attendance/{roll}/lectures/{id} {
-      allow read: if teacher() || (request.auth != null && me().status == 'approved' && string(me().roll) == roll);
+      allow read: if teacher() || (request.auth != null && me().status == 'approved' && mySid() == roll);
       allow create, update: if inLecture(request.resource.data.slot)
         && id == request.resource.data.slot + '_' + string(request.resource.data.y * 10000 + request.resource.data.m * 100 + request.resource.data.d);
     }
     match /attendance/{roll} {
       allow write: if teacher();
       allow read: if teacher() || (request.auth != null
-        && me().status == 'approved' && string(me().roll) == roll);
+        && me().status == 'approved' && mySid() == roll);
     }
   }
 }

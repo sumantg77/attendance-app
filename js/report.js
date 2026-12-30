@@ -18,7 +18,7 @@ export function monthlyReport(classList) {
     try {
       const found = await getDocs(query(collection(db, "students"), where("className", "==", c.className), where("division", "==", c.division)));
       const rows = await Promise.all(found.docs.map(d => d.data()).sort((a, b) => a.roll - b.roll).map(async s => {
-        const roll = String(s.roll), marks = {};
+        const roll = String(s.sid || s.roll), marks = {};
         const lectures = await getDocs(query(collection(db, "attendance", roll, "lectures"), where("y", "==", y), where("m", "==", m)));
         lectures.docs.forEach(x => { const v = x.data(); marks[`${month}-${pad(v.d)} ${v.time} ${v.subject}`] = v.status; });
         // A daily mark counts only on days with no lecture record, the same as in the app.

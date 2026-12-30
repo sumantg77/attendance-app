@@ -4,6 +4,15 @@
   <header><h1>Admin</h1><button id="logout">Log out</button></header>
   <p id="said" aria-live="polite"></p>
   <h2>Waiting for approval</h2><ul id="pending"></ul>
+  <details><summary>New classroom</summary>
+    <form id="room">
+      <label>Course<input id="cCourse" value="Diploma" required></label>
+      <label>Branch<input id="cBranch" placeholder="AIML" required></label>
+      <label>Year<input id="cYear" value="FY" required></label>
+      <label>Division<input id="cDivision" value="A" required></label>
+      <div class="row"><button>Create classroom</button></div>
+    </form>
+  </details>
   <h2 id="title">New teacher</h2>
   <form id="teacher">
     <label>Name<input id="tName" required></label>

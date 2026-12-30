@@ -123,17 +123,17 @@ function teacher() {
     });
     document.getElementById("requests").replaceChildren(...snap.docs.filter(d => d.data().role !== "teacher").map(d => {
       const u = d.data(), li = document.createElement("li"), b = document.createElement("button");
-      const text = `🔔 ${u.name} (${u.role}), roll ${u.roll}. @${u.username} ${u.email}`;
-      li.textContent = text;
-      getDoc(doc(db, "students", String(u.roll))).then(m =>
-        li.insertBefore(document.createTextNode(` List: ${m.data()?.name || "no such student"}`), b));
-      getDocs(query(collection(db, "users"), where("roll", "==", u.roll))).then(r => {
-        if (r.docs.some(x => x.id !== d.id && x.data().role === u.role && x.data().status === "approved"))
-          li.prepend(`⚠ Another ${u.role} account already uses this roll number. `);
+      li.textContent = `🔔 ${u.name} (${u.role}), roll ${u.roll}. @${u.username} ${u.email}`;
+      getDocs(query(collection(db, "students"), where("roll", "==", u.roll))).then(r => {
+        const matches = r.docs.map(x => ({ sid: x.id, ...x.data() })).filter(m => classList.some(c => roomOf(c) === roomOf(m)));
+        if (!matches.length) li.append(" No student with this roll number in your class.");
+        matches.forEach(m => {
+          const b = document.createElement("button");
+          b.textContent = `Approve as ${m.name}, ${roomOf(m)}`;
+          b.onclick = () => updateDoc(d.ref, { status: "approved", sid: m.sid });
+          li.append(b);
+        });
       });
-      b.textContent = "Approve";
-      b.onclick = () => updateDoc(d.ref, { status: "approved" });
-      li.append(b);
       return li;
     }));
   });
@@ -229,7 +229,7 @@ function manage() {
     if (!next.division || !confirm(`Change "${name}" to "${to}"?`)) return;
     try {
       const batch = writeBatch(db);
-      (await inRoom(old)).forEach(s => batch.update(doc(db, "students", String(s.roll)), next));
+      (await inRoom(old)).forEach(s => batch.update(doc(db, "students", String(s.sid || s.roll)), next));
       const table = await getDoc(doc(db, "timetables", name));
       if (table.exists()) batch.set(doc(db, "timetables", to), table.data());
       batch.delete(doc(db, "timetables", name));
@@ -246,7 +246,7 @@ function manage() {
       const list = await inRoom(old);
       if (!confirm(`Delete "${name}", its ${list.length} students and its timetable?`)) return;
       const batch = writeBatch(db);
-      list.forEach(s => batch.delete(doc(db, "students", String(s.roll))));
+      list.forEach(s => batch.delete(doc(db, "students", String(s.sid || s.roll))));
       batch.delete(doc(db, "timetables", name));
       batch.delete(doc(db, "classrooms", name));
       await batch.commit();
@@ -280,7 +280,7 @@ function manage() {
       const card = el("article", "", "id"), del = el("button", "Remove");
       del.onclick = async () => {
         if (del.textContent === "Remove") { del.textContent = "Confirm"; return; }
-        await deleteDoc(doc(db, "students", String(s.roll)));
+        await deleteDoc(doc(db, "students", String(s.sid || s.roll)));
         location.reload();
       };
       const set = el("select", "");
@@ -288,7 +288,7 @@ function manage() {
       set.append(new Option("No batch", ""), ...batches.map(b => new Option(b)));
       set.value = s.batch || "";
       set.onchange = async () => {
-        await setDoc(doc(db, "students", String(s.roll)), { batch: set.value }, { merge: true });
+        await setDoc(doc(db, "students", String(s.sid || s.roll)), { batch: set.value }, { merge: true });
         await noteBatch(s, set.value);
         location.reload();
       };
@@ -303,12 +303,14 @@ function manage() {
   $("add").onsubmit = async e => {
     e.preventDefault();
     const roll = Number($("newRoll").value);
-    if ((await getDoc(doc(db, "students", String(roll)))).exists()) { $("added").textContent = "That roll number already exists."; return; }
+    const picked = { className: `${$("course").value} ${$("branch").value} ${$("year").value}`, division: $("division").value.trim().toUpperCase() };
+    if ((await inRoom(picked)).some(x => x.roll === roll)) { $("added").textContent = "That roll number is already in this class."; return; }
+    const sid = `${Date.now().toString(36)}-${roll}`;
     if (!$("branch").value || !$("year").value) { $("added").textContent = "Choose a branch and year first."; return; }
     const className = `${$("course").value} ${$("branch").value} ${$("year").value}`;
     const division = $("division").value.trim().toUpperCase();
     try {
-      await setDoc(doc(db, "students", String(roll)), { roll, name: $("newName").value.trim(), className, division, batch: $("batch").value });
+      await setDoc(doc(db, "students", sid), { sid, roll, name: $("newName").value.trim(), className, division, batch: $("batch").value });
       await noteBatch({ className, division }, $("batch").value);
       location.reload();
     } catch (err) {
@@ -318,30 +320,31 @@ function manage() {
 }
 
 async function family(me) {
+  me.sid = me.sid || String(me.roll);
   await load("students");
-  const own = (await getDoc(doc(db, "students", String(me.roll)))).data();
+  const own = (await getDoc(doc(db, "students", me.sid))).data();
   me.student = own || { className: "", division: "" };
   students.push(own ? { ...own } : { roll: me.roll, name: me.name, className: "", division: "" });
-  const record = (await getDoc(doc(db, "attendance", String(me.roll)))).data() || {};
+  const record = (await getDoc(doc(db, "attendance", me.sid))).data() || {};
   localStorage.setItem("history", JSON.stringify(Object.fromEntries(
-    Object.entries(record).map(([day, status]) => [day, { [me.roll]: status }]))));
+    Object.entries(record).map(([day, status]) => [day, { [me.sid]: status }]))));
   // Send the student's photo online so the teacher's card can show it.
   addEventListener("profile-saved", async e => {
     const { photo } = e.detail;
     if (!photo?.startsWith("data:")) return;
     const note = document.getElementById("note");
     try {
-      await updateDoc(doc(db, "students", String(me.roll)), { photo });
+      await updateDoc(doc(db, "students", me.sid), { photo });
       note.textContent = "Profile saved. Your teacher can now see your photo.";
     } catch (err) {
       note.textContent = "Saved on this device, but the photo could not be uploaded. Ask your teacher to check your roll number.";
     }
   });
-  const lectures = await getDocs(collection(db, "attendance", String(me.roll), "lectures"));
+  const lectures = await getDocs(collection(db, "attendance", me.sid, "lectures"));
   const history = JSON.parse(localStorage.getItem("history"));
   lectures.docs.forEach(x => {
     const v = x.data(), day = [v.y, v.m, v.d].map(n => String(n).padStart(2, "0")).join("-");
-    history[`${day} ${v.time} ${v.subject}`] = { [me.roll]: v.status };
+    history[`${day} ${v.time} ${v.subject}`] = { [me.sid]: v.status };
   });
   localStorage.setItem("history", JSON.stringify(history));
   const files = ["profile", "view"].concat(role === "student" ? ["edit"] : []);
@@ -350,7 +353,7 @@ async function family(me) {
     await load(f);
     // Lock the page to this account's own student.
     if (f === "view") {
-      who.value = me.roll;
+      who.value = me.sid;
       who.disabled = true;
       who.dispatchEvent(new Event("change"));
     }

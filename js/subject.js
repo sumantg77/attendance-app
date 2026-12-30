@@ -91,7 +91,7 @@ onAuthStateChanged(auth, async user => {
     const now = new Date(), date = { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
     const stamp = date.y * 10000 + date.m * 100 + date.d;
     const batch = writeBatch(db);
-    list.filter(p => marks[p.roll]).forEach(p => batch.set(doc(db, "attendance", String(p.roll), "lectures", `${p.id}_${stamp}`),
+    list.filter(p => marks[p.roll]).forEach(p => batch.set(doc(db, "attendance", String(p.sid || p.roll), "lectures", `${p.id}_${stamp}`),
       { ...date, status: marks[p.roll], slot: p.id, subject: p.slot.subject, time: p.slot.start }));
     const slow = setTimeout(() => $("said").textContent = "Waiting for internet. Keep the app open until it says Saved.", 4000);
     try {

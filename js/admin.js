@@ -37,13 +37,34 @@ onAuthStateChanged(auth, async user => {
       };
       const actions = u.role === "teacher"
         ? [["Approve as class teacher", approveAs("teacher")], ["Approve as subject teacher", approveAs("subject")], ["Approve as both", approveAs("both")]]
-        : [["Approve", () => updateDoc(d.ref, { status: "approved" })]];
-      return item(`${u.name} (${u.role}) @${u.username} ${u.roll || ""}`, [...actions, ["Reject", () => deleteDoc(d.ref)]]);
+        : [];
+      const li = item(`${u.name} (${u.role}) @${u.username} ${u.roll || ""}`, [...actions, ["Reject", () => deleteDoc(d.ref)]]);
+      if (u.role !== "teacher") getDocs(query(collection(db, "students"), where("roll", "==", u.roll))).then(r => r.docs.forEach(x => {
+        const m = x.data(), b = document.createElement("button");
+        b.textContent = `Approve as ${m.name}, ${m.className} ${m.division}`;
+        b.onclick = () => updateDoc(d.ref, { status: "approved", sid: x.id }).catch(fail);
+        li.append(b);
+      }));
+      return li;
     }));
   }, fail);
 
   const classes = await getDocs(collection(db, "classrooms"));
   $("tClass").replaceChildren(new Option("None", ""), ...classes.docs.map(c => new Option(c.id)));
+
+  $("room").onsubmit = async e => {
+    e.preventDefault();
+    const clean = id => $(id).value.trim().replace(/\//g, "-").replace(/\s+/g, "-");
+    const className = `${clean("cCourse")} ${$("cBranch").value.trim().replace(/\//g, "-")} ${clean("cYear")}`, division = clean("cDivision").toUpperCase();
+    const id = `${className} ${division}`;
+    try {
+      if ((await getDoc(doc(db, "classrooms", id))).exists()) return fail({ message: `${id} already exists.` });
+      await setDoc(doc(db, "classrooms", id), { className, division, batches: [] });
+      $("tClass").add(new Option(id));
+      $("said").textContent = `${id} created. Now assign its class teacher.`;
+      $("room").reset();
+    } catch (err) { fail(err); }
+  };
 
   // A second Firebase instance creates accounts without logging the admin out.
   const maker = getAuth(initializeApp(auth.app.options, "maker"));

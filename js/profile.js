@@ -3,6 +3,6 @@
 let profiles = {};
 try { profiles = JSON.parse(localStorage.getItem("profiles")) || {}; } catch (e) {}
 students.forEach(s => {
-  s.id = s.roll;
+  s.id = s.sid || String(s.roll);
   Object.assign(s, profiles[s.id]);
 });
