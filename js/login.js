@@ -1,10 +1,24 @@
-import { auth, db, beep, doc, getDoc, setDoc, onSnapshot, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "./firebase.js";
+import { auth, db, beep, doc, getDoc, getDocs, collection, setDoc, onSnapshot, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "./firebase.js";
 const $ = id => document.getElementById(id);
 let signup = false, waiting = false, stop = null, pendingProfile = null;
+
+// Class names are loaded so students and parents can pick theirs when signing up.
+let classes = null;
+async function loadClasses() {
+  if (classes) return;
+  try {
+    classes = (await getDocs(collection(db, "classrooms"))).docs;
+    classes.map(d => d.id).sort().forEach(id => $("cls").add(new Option(id)));
+  } catch (e) {
+    classes = null;
+    $("note").textContent = "Could not load the classroom list. Check your internet and try again.";
+  }
+}
 
 $("switch").onclick = () => {
   signup = !signup;
   $("extra").hidden = !signup;
+  if (signup) loadClasses();
   $("title").textContent = signup ? "Sign up" : "Log in";
   $("go").textContent = signup ? "Create account" : "Log in";
   $("switch").textContent = signup ? "I already have an account" : "New here? Sign up";
@@ -23,8 +37,11 @@ $("form").onsubmit = async e => {
   try {
     if (signup) {
       const name = $("name").value.trim(), roll = Number($("roll").value);
-      if (!name || (!roll && $("role").value !== "teacher")) { $("note").textContent = "Enter your name and the student's roll number."; return; }
-      pendingProfile = { name, roll, username, email: $("contact").value.trim(), role: $("role").value, status: "pending" };
+      const family = $("role").value !== "teacher";
+      const room = family && classes?.find(d => d.id === $("cls").value)?.data();
+      if (!name || (family && (!roll || !room))) { $("note").textContent = "Enter your name, the student's classroom and roll number."; return; }
+      pendingProfile = { name, roll, username, email: $("contact").value.trim(), role: $("role").value, status: "pending",
+        ...(room ? { className: room.className, division: room.division } : {}) };
       await createUserWithEmailAndPassword(auth, login, password);
     } else await signInWithEmailAndPassword(auth, login, password);
   } catch (err) {

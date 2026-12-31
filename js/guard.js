@@ -122,7 +122,10 @@ function teacher() {
       beep();
       try { new Notification("New approval request", { body: c.doc.data().name }); } catch (e) {}
     });
-    document.getElementById("requests").replaceChildren(...snap.docs.filter(d => d.data().role !== "teacher").map(d => {
+    document.getElementById("requests").replaceChildren(...snap.docs.filter(d => {
+      const u = d.data(); // only requests for this teacher's class (older ones have no class)
+      return u.role !== "teacher" && (!u.className || classList.some(c => c.className === u.className && c.division === u.division));
+    }).map(d => {
       const u = d.data(), li = document.createElement("li"), b = document.createElement("button");
       li.textContent = `🔔 ${u.name} (${u.role}), roll ${u.roll}. @${u.username} ${u.email}`;
       Promise.all(classList.map(c => getDocs(query(collection(db, "students"), where("roll", "==", u.roll),

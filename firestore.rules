@@ -102,7 +102,7 @@ service cloud.firestore {
           || (myStudent().division == '' && room == myStudent().className)));
     }
     match /classrooms/{room} {
-      allow read: if isAdmin() || (classTeacher() && room == assignedRoom());
+      allow read: if true; // class names are needed on the sign-up screen
       // Admin owns classroom setup and the batch list for each classroom.
       allow create, update, delete: if isAdmin();
     }

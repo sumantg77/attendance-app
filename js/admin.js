@@ -41,6 +41,7 @@ onAuthStateChanged(auth, async user => {
       const li = item(`${u.name} (${u.role}) @${u.username} ${u.roll || ""}`, [...actions, ["Reject", () => deleteDoc(d.ref)]]);
       if (u.role !== "teacher") getDocs(query(collection(db, "students"), where("roll", "==", u.roll))).then(r => r.docs.forEach(x => {
         const m = x.data(), b = document.createElement("button");
+        if (u.className && (m.className !== u.className || m.division !== u.division)) return;
         b.textContent = `Approve as ${m.name}, ${m.className} ${m.division}`;
         b.onclick = () => updateDoc(d.ref, { status: "approved", sid: x.id }).catch(fail);
         li.append(b);
