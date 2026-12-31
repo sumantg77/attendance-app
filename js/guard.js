@@ -107,10 +107,9 @@ function teacher() {
     const sent = JSON.parse(localStorage.getItem("sent:" + key)) || {};
     const changed = students.filter(s => (today[s.id] || "") !== (sent[s.id] || ""));
     if (!changed.length) return;
-    const batch = writeBatch(db);
-    changed.forEach(s => batch.set(doc(db, "attendance", String(s.id)), { [key]: today[s.id] || deleteField() }, { merge: true }));
-    await batch.commit();
-    changed.forEach(s => sent[s.id] = today[s.id] || "");
+    await Promise.all(changed.map(s => setDoc(doc(db, "attendance", String(s.id)), { [key]: today[s.id] || deleteField() }, { merge: true })
+      .then(() => sent[s.id] = today[s.id] || "")
+      .catch(e => console.error("Attendance not saved for", s.id, e))));
     localStorage.setItem("sent:" + key, JSON.stringify(sent));
   };
   const later = () => { clearTimeout(timer); timer = setTimeout(push, 300); };
@@ -126,7 +125,9 @@ function teacher() {
     document.getElementById("requests").replaceChildren(...snap.docs.filter(d => d.data().role !== "teacher").map(d => {
       const u = d.data(), li = document.createElement("li"), b = document.createElement("button");
       li.textContent = `🔔 ${u.name} (${u.role}), roll ${u.roll}. @${u.username} ${u.email}`;
-      getDocs(query(collection(db, "students"), where("roll", "==", u.roll))).then(r => {
+      Promise.all(classList.map(c => getDocs(query(collection(db, "students"), where("roll", "==", u.roll),
+        where("className", "==", c.className), where("division", "==", c.division))))).then(found => {
+        const r = { docs: found.flatMap(f => f.docs) };
         const matches = r.docs.map(x => ({ sid: x.id, ...x.data() })).filter(m => classList.some(c => roomOf(c) === roomOf(m)));
         if (!matches.length) li.append(" No student with this roll number in your class.");
         matches.forEach(m => {

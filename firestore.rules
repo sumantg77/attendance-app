@@ -49,6 +49,11 @@ service cloud.firestore {
     function me() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
+    // True when this student belongs to the signed-in class teacher's classroom.
+    function ownStudent(sid) {
+      return classTeacher()
+        && studentInAssignedRoom(get(/databases/$(database)/documents/students/$(sid)).data);
+    }
     match /admins/{uid} {
       allow read: if (request.auth != null && request.auth.uid == uid) || teacher();
       allow write: if isAdmin();
@@ -58,8 +63,12 @@ service cloud.firestore {
       allow read: if teacher() || (request.auth != null && request.auth.uid == uid);
       allow create: if request.auth != null && request.auth.uid == uid
         && request.resource.data.status == 'pending'
-        && request.resource.data.role in ['student', 'parent', 'teacher'];
-      allow update, delete: if teacher();
+        && request.resource.data.role in ['student', 'parent', 'teacher']
+        && !('sid' in request.resource.data);
+      allow update: if isAdmin() || (classTeacher()
+        && resource.data.role in ['student', 'parent']
+        && request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin() || (classTeacher() && resource.data.role in ['student', 'parent']);
     }
     match /students/{roll} {
       allow create: if isAdmin() || (classTeacher()
@@ -75,13 +84,19 @@ service cloud.firestore {
       allow read: if isAdmin() || subjectTeacher()
         || (classTeacher() && studentInAssignedRoom(resource.data))
         || (request.auth != null && me().status == 'approved'
-          && me().role == 'student' && mySid() == roll);
+          && me().role in ['student', 'parent'] && mySid() == roll);
+      // A student may change only their own photo.
+      allow update: if request.auth != null && me().status == 'approved' && me().role == 'student'
+        && mySid() == roll
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo'])
+        && request.resource.data.photo.matches('data:image/jpeg;base64,.*')
+        && request.resource.data.photo.size() < 100000;
     }
     function myStudent() {
       return get(/databases/$(database)/documents/students/$(mySid())).data;
     }
     match /timetables/{room} {
-      allow write: if teacher();
+      allow write: if isAdmin() || (classTeacher() && room == assignedRoom());
       allow read: if teacher() || (request.auth != null && me().status == 'approved'
         && (room == myStudent().className + ' ' + myStudent().division
           || (myStudent().division == '' && room == myStudent().className)));
@@ -92,7 +107,10 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
     match /slots/{id} {
-      allow write: if teacher();
+      allow create: if isAdmin() || (classTeacher() && request.resource.data.room == assignedRoom());
+      allow update: if isAdmin() || (classTeacher() && resource.data.room == assignedRoom()
+        && request.resource.data.room == assignedRoom());
+      allow delete: if isAdmin() || (classTeacher() && resource.data.room == assignedRoom());
       allow read: if staff();
     }
     match /notices/{id} {
@@ -112,15 +130,15 @@ service cloud.firestore {
         && id == resource.data.slot + '_' + string(resource.data.y * 10000 + resource.data.m * 100 + resource.data.d);
     }
     match /attendance/{roll}/lectures/{id} {
-      allow read: if teacher() || (request.auth != null && me().status == 'approved' && mySid() == roll);
+      allow read: if isAdmin() || ownStudent(roll) || (request.auth != null && me().status == 'approved' && mySid() == roll);
       allow create, update: if inLecture(request.resource.data.slot)
         && id == request.resource.data.slot + '_' + string(request.resource.data.y * 10000 + request.resource.data.m * 100 + request.resource.data.d);
       // A subject teacher can undo only their own lecture's entry, on the same day.
       allow delete: if canUndoLectureAttendance();
     }
     match /attendance/{roll} {
-      allow write: if teacher();
-      allow read: if teacher() || (request.auth != null
+      allow write: if isAdmin() || ownStudent(roll);
+      allow read: if isAdmin() || ownStudent(roll) || (request.auth != null
         && me().status == 'approved' && mySid() == roll);
     }
   }
