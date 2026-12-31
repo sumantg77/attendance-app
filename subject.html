@@ -10,8 +10,8 @@
     <div class="row" id="marks"><button data-s="Absent">Absent</button><button data-s="On leave">Leave</button><button data-s="Present">Present</button></div>
     <div class="row"><button id="undo">Undo</button></div>
   </div>
-  <details><summary>Marked students</summary><ul id="pupils"></ul></details>
-  <div class="row"><button id="save" hidden>Save attendance</button></div>
+  <details id="marked"><summary>Marked students</summary><ul id="pupils"></ul></details>
+  <div class="row"><button id="save" hidden>Save attendance</button><a id="wa" hidden target="_blank" rel="noopener">Send report</a></div>
   <p id="said" aria-live="polite"></p>
   </section>
   <section data-tab="Timetable"><div id="myweek"></div></section>

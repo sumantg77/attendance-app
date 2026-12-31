@@ -40,3 +40,13 @@ Changing batch names after timetables or student records have been created may r
 ## Class teacher student form visibility
 
 The Class Teacher page no longer contains Course, Branch, Year, or Division controls in the Add Student form. The classroom is taken from the teacher's assigned classroom. The only entry fields are Batch, Roll number, and Student name. The Batch list is loaded from that classroom's Admin-managed batch configuration. Adding students is disabled until the Admin configures at least one batch for the assigned classroom.
+
+
+## Attendance completion, report and undo
+
+- Class teachers: once every student in the selected roster has been marked, the student card, marking controls, count and marked-student list are hidden. The completed view shows Send report and Undo. Undo restores the last student to the marking flow and syncs the changed mark through the existing attendance sync.
+- Subject teachers: after Save attendance succeeds, the marking card, marking controls, count, marked list and Save button are hidden. The completed view shows Send report and Undo. Undo deletes only the last saved entry for that teacher's own lecture, then returns the student to the marking flow.
+- The Firestore rule for subject-teacher undo permits deleting only a same-day attendance entry linked to a slot owned by the signed-in teacher.
+- Send report opens WhatsApp with the generated report prefilled; the teacher still reviews/sends it in WhatsApp.
+
+Deploy the updated `firestore.rules` to Firebase before testing subject-teacher Undo.

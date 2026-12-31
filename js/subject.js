@@ -1,4 +1,4 @@
-import { auth, db, doc, getDoc, getDocs, addDoc, collection, query, where, writeBatch, onAuthStateChanged, signOut } from "./firebase.js";
+import { auth, db, doc, getDoc, getDocs, addDoc, collection, query, where, writeBatch, deleteDoc, onAuthStateChanged, signOut } from "./firebase.js";
 const $ = id => document.getElementById(id);
 const leave = () => location.replace("index.html");
 $("logout").onclick = () => signOut(auth);
@@ -50,14 +50,21 @@ onAuthStateChanged(auth, async user => {
   const list = [...byRoll.values()].sort((a, b) => a.roll - b.roll);
   const marks = {}, order = [];
   const card = $("card");
+  let saved = false, savedStamp = null, busySave = false, busyUndo = false;
+  const attendanceRef = (p, stamp) => doc(db, "attendance", String(p.sid || p.roll), "lectures", `${p.id}_${stamp}`);
   const pending = () => list.find(p => !marks[p.roll]);
   const draw = () => {
     const p = pending();
     $("take").hidden = false;
-    card.hidden = $("marks").hidden = !p;
+    card.hidden = $("marks").hidden = saved || !p;
     card.style.transform = ""; card.dataset.glow = "";
+    $("count").hidden = saved;
     $("count").textContent = `${order.length} of ${list.length} marked`;
-    if (p) {
+    $("marked").hidden = saved;
+    $("save").hidden = saved;
+    $("wa").hidden = !saved;
+    $("undo").disabled = order.length === 0 || busyUndo;
+    if (p && !saved) {
       $("photo").hidden = !p.photo;
       if (p.photo) $("photo").src = p.photo;
       $("name").textContent = p.name;
@@ -66,9 +73,33 @@ onAuthStateChanged(auth, async user => {
     $("pupils").replaceChildren(...list.filter(x => marks[x.roll]).map(x =>
       Object.assign(document.createElement("li"), { textContent: `${x.roll}. ${x.name}: ${marks[x.roll]}` })));
   };
-  const mark = status => { const p = pending(); if (!p) return; marks[p.roll] = status; order.push(p.roll); draw(); };
+  const mark = status => { if (saved) return; const p = pending(); if (!p) return; marks[p.roll] = status; order.push(p.roll); draw(); };
   document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => mark(b.dataset.s));
-  $("undo").onclick = () => { delete marks[order.pop()]; draw(); };
+  $("undo").onclick = async () => {
+    if (busyUndo || !order.length) return;
+    const roll = order[order.length - 1];
+    const pupil = list.find(p => String(p.roll) === String(roll));
+    busyUndo = true;
+    $("undo").disabled = true;
+    if (saved && pupil) {
+      try {
+        await deleteDoc(attendanceRef(pupil, savedStamp));
+        saved = false;
+        savedStamp = null;
+        $("said").textContent = "Last saved mark undone. Mark the student again and save attendance.";
+        $("wa").hidden = true;
+      } catch (e) {
+        busyUndo = false;
+        $("said").textContent = "Undo failed. The saved attendance was not changed.";
+        draw();
+        return;
+      }
+    }
+    delete marks[roll];
+    order.pop();
+    busyUndo = false;
+    draw();
+  };
   let start = null;
   const way = (x, y) => y < -80 && -y > Math.abs(x) ? "On leave" : x > 80 ? "Present" : x < -80 ? "Absent" : "";
   card.onpointerdown = e => { start = [e.clientX, e.clientY]; card.setPointerCapture(e.pointerId); };
@@ -88,19 +119,33 @@ onAuthStateChanged(auth, async user => {
   draw();
   $("save").hidden = false;
   $("save").onclick = async () => {
+    if (busySave || saved || order.length === 0) return;
+    busySave = true;
+    $("save").disabled = true;
     const now = new Date(), date = { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
     const stamp = date.y * 10000 + date.m * 100 + date.d;
     const batch = writeBatch(db);
-    list.filter(p => marks[p.roll]).forEach(p => batch.set(doc(db, "attendance", String(p.sid || p.roll), "lectures", `${p.id}_${stamp}`),
+    list.filter(p => marks[p.roll]).forEach(p => batch.set(attendanceRef(p, stamp),
       { ...date, status: marks[p.roll], slot: p.id, subject: p.slot.subject, time: p.slot.start }));
     const slow = setTimeout(() => $("said").textContent = "Waiting for internet. Keep the app open until it says Saved.", 4000);
     try {
       await batch.commit();
       clearTimeout(slow);
-      $("said").textContent = `Saved ${order.length} of ${list.length} students.`;
+      saved = true;
+      savedStamp = stamp;
       const names = st => list.filter(p => marks[p.roll] === st).map(p => `${p.roll}. ${p.name}`).join("\n") || "None";
-      const report = `Attendance, ${$("info").textContent}, ${now.toLocaleDateString("en-IN")}\nPresent: ${list.filter(p => marks[p.roll] === "Present").length} of ${list.length}\n\nAbsent:\n${names("Absent")}\n\nOn leave:\n${names("On leave")}`;
-      $("said").append(" ", Object.assign(document.createElement("a"), { textContent: "Send report on WhatsApp", href: "https://wa.me/?text=" + encodeURIComponent(report), target: "_blank", rel: "noopener" }));
-    } catch (e) { clearTimeout(slow); $("said").textContent = "Not saved. Your lecture time may be over."; }
+      const report = `Attendance, ${$("info").textContent}, ${now.toLocaleDateString("en-IN")}\nPresent: ${list.filter(p => marks[p.roll] === "Present").length} of ${list.length}\nAbsent: ${list.filter(p => marks[p.roll] === "Absent").length}\nOn leave: ${list.filter(p => marks[p.roll] === "On leave").length}\n\nAbsent:\n${names("Absent")}\n\nOn leave:\n${names("On leave")}`;
+      $("wa").href = "https://wa.me/?text=" + encodeURIComponent(report);
+      $("wa").textContent = "Send report";
+      $("said").textContent = `Saved ${order.length} of ${list.length} students.`;
+      draw();
+    } catch (e) {
+      clearTimeout(slow);
+      $("said").textContent = "Not saved. Your lecture time may be over.";
+    } finally {
+      busySave = false;
+      $("save").disabled = false;
+      draw();
+    }
   };
 });

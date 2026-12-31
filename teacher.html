@@ -25,9 +25,9 @@
       <p id="count"></p>
       <div id="card"><img id="photo" alt="" draggable="false"><b id="name"></b><span id="info"></span><span id="roll"></span><small>Swipe right: present. Left: absent. Up: leave.</small></div>
       <div class="row" id="marks"><button data-s="Absent">Absent</button><button data-s="On leave">Leave</button><button data-s="Present">Present</button></div>
-      <div id="report" hidden><textarea id="msg" aria-label="Report message"></textarea><div class="row"><a id="wa" target="_blank" rel="noopener">Open in WhatsApp</a></div></div>
+      <div id="report" hidden><textarea id="msg" aria-label="Report message" hidden></textarea><div class="row"><a id="wa" target="_blank" rel="noopener">Send report</a></div></div>
       <div class="row"><button id="undo">Undo</button></div>
-      <details><summary>Marked students</summary><ul id="list"></ul></details>
+      <details id="marked"><summary>Marked students</summary><ul id="list"></ul></details>
     </section>
     <section data-tab="Timetable">
       <ul id="table" data-sub="Week"></ul>

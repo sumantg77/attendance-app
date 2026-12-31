@@ -100,10 +100,23 @@ service cloud.firestore {
       allow create: if staff() && request.resource.data.uid == request.auth.uid;
       allow delete: if teacher();
     }
+    function canUndoLectureAttendance() {
+      let slot = get(/databases/$(database)/documents/slots/$(resource.data.slot)).data;
+      let now = request.time + duration.value(330, 'm');
+      return subjectTeacher()
+        && resource.data.slot is string
+        && slot.teacher == request.auth.uid
+        && resource.data.y == now.year()
+        && resource.data.m == now.month()
+        && resource.data.d == now.day()
+        && id == resource.data.slot + '_' + string(resource.data.y * 10000 + resource.data.m * 100 + resource.data.d);
+    }
     match /attendance/{roll}/lectures/{id} {
       allow read: if teacher() || (request.auth != null && me().status == 'approved' && mySid() == roll);
       allow create, update: if inLecture(request.resource.data.slot)
         && id == request.resource.data.slot + '_' + string(request.resource.data.y * 10000 + request.resource.data.m * 100 + request.resource.data.d);
+      // A subject teacher can undo only their own lecture's entry, on the same day.
+      allow delete: if canUndoLectureAttendance();
     }
     match /attendance/{roll} {
       allow write: if teacher();

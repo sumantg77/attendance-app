@@ -42,6 +42,7 @@ ${names("On leave")}`;
 
 function link() {
   $("wa").href = "https://wa.me/?text=" + encodeURIComponent($("msg").value);
+  $("wa").textContent = "Send report";
 }
 
 function draw() {
@@ -57,12 +58,15 @@ function draw() {
   }));
   donut(marks.filter(m => m === "Present").length, marks.filter(m => m === "Absent").length, marks.filter(m => m === "On leave").length, students.length);
   $("report").hidden = !done;
+  $("marked").hidden = done;
+  $("count").hidden = done;
   if (done) {
     $("msg").value = report();
     link();
   }
   $("undo").disabled = i === 0;
-  $("count").textContent = done ? "All students marked" : `Student ${i + 1} of ${students.length}`;
+  $("undo").dataset.saved = done ? "true" : "false";
+  $("count").textContent = done ? "" : `Student ${i + 1} of ${students.length}`;
   const student = students[i];
   if (student) {
     const photo = $("photo");
